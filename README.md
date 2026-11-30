@@ -121,8 +121,8 @@ No plano anual, a família paga 10 meses e leva 12.
 **Pré-requisitos:** Node.js 22.9 ou mais novo e MySQL 8.
 
 ```sh
-git clone https://github.com/memoria-viva-projeto/memoria-viva-react.git
-cd memoria-viva-react/memoria-viva
+git clone https://github.com/memoria-viva-projeto/memoria-viva.git
+cd memoria-viva/memoria-viva
 
 npm install
 cp .env.example .env.local   # preencha DB_USUARIO e DB_SENHA

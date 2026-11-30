@@ -49,7 +49,6 @@ db/
   migracoes/               000_base.sql ... 006_sem_audio.sql (quem cria o banco de verdade)
   schema.sql, banco-memoria-viva.csv   documentação do esquema
 .claude/skills/            skills da IA usadas no desenvolvimento (não vão para produção)
-apresentacao/              slides do pitch (não vão para produção)
 vite.config.js             build do front + proxy de /api no desenvolvimento
 vitest.config.js           testes do servidor
 vercel.json                antigo (da época só de front): ver "Pendências"
