@@ -175,7 +175,7 @@ memoria-viva/
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
     </td>
     <td align="center" width="25%">
-      <!-- <img src=".github/equipe/maria-eduarda-neres.jpg" width="100px" alt="Maria Eduarda Neres"/><br/> -->
+      <img src=".github/equipe/maria-eduarda-neres.jpg" width="100px" alt="Maria Eduarda Neres"/><br/>
       <b>Maria Eduarda Neres</b><br/>
       <sub>Scrum Master / Financeiro</sub>
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
@@ -187,7 +187,7 @@ memoria-viva/
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
     </td>
     <td align="center" width="25%">
-      <!-- <img src=".github/equipe/vinicius-araujo.jpg" width="100px" alt="Vinícius de Araújo"/><br/> -->
+      <img src=".github/equipe/vinicius-araujo.jpg" width="100px" alt="Vinícius de Araújo"/><br/>
       <b>Vinícius de Araújo</b><br/>
       <sub>Desenvolvedor / IA</sub>
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
@@ -201,7 +201,7 @@ memoria-viva/
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
     </td>
     <td align="center" width="25%">
-      <!-- <img src=".github/equipe/julia-teodoro.jpg" width="100px" alt="Júlia Teodoro"/><br/> -->
+      <img src=".github/equipe/julia-teodoro.jpg" width="100px" alt="Júlia Teodoro"/><br/>
       <b>Júlia Teodoro</b><br/>
       <sub>Desenvolvedora / Dados</sub>
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
