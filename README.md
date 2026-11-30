@@ -169,7 +169,7 @@ memoria-viva/
 <table>
   <tr>
     <td align="center" width="25%">
-      <!-- <img src=".github/equipe/thanawa-matos.jpg" width="100px" alt="Thanawã Matos"/><br/> -->
+      <img src=".github/equipe/thanawa-matos.jpg" width="100px" alt="Thanawã Matos"/><br/>
       <b>Thanawã Matos</b><br/>
       <sub>Product Owner / Vendas</sub>
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
@@ -181,7 +181,7 @@ memoria-viva/
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
     </td>
     <td align="center" width="25%">
-      <!-- <img src=".github/equipe/nathaly-costa.jpg" width="100px" alt="Nathaly Costa"/><br/> -->
+      <img src=".github/equipe/nathaly-costa.jpg" width="100px" alt="Nathaly Costa"/><br/>
       <b>Nathaly Costa</b><br/>
       <sub>Documentarista / Financeiro</sub>
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
@@ -195,7 +195,7 @@ memoria-viva/
   </tr>
   <tr>
     <td align="center" width="25%">
-      <!-- <img src=".github/equipe/lais-toyama.jpg" width="100px" alt="Laís Toyama"/><br/> -->
+      <img src=".github/equipe/lais-toyama.jpg" width="100px" alt="Laís Toyama"/><br/>
       <b>Laís Toyama</b><br/>
       <sub>Desenvolvedora / Marketing</sub>
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
@@ -207,13 +207,13 @@ memoria-viva/
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
     </td>
     <td align="center" width="25%">
-      <!-- <img src=".github/equipe/joshua-trindade.jpg" width="100px" alt="Joshua Trindade"/><br/> -->
+      <img src=".github/equipe/joshua-trindade.jpg" width="100px" alt="Joshua Trindade"/><br/>
       <b>Joshua Trindade</b><br/>
       <sub>Desenvolvedor / IA</sub>
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
     </td>
     <td align="center" width="25%">
-      <!-- <img src=".github/equipe/giovanna-felix.jpg" width="100px" alt="Giovanna Felix"/><br/> -->
+      <img src=".github/equipe/giovanna-felix.jpg" width="100px" alt="Giovanna Felix"/><br/>
       <b>Giovanna Felix</b><br/>
       <sub>Desenvolvedora / Marketing</sub>
       <!-- <br/><br/><a href="https://github.com/USUARIO"><img src="https://img.shields.io/badge/GitHub-1E375A?style=flat-square&logo=github&logoColor=F5DF8D"/></a> <a href="https://www.linkedin.com/in/USUARIO"><img src="https://img.shields.io/badge/LinkedIn-B85D3B?style=flat-square&logo=linkedin&logoColor=F5DF8D"/></a> -->
