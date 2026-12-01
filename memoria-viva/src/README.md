@@ -105,6 +105,28 @@ A configuração da API e do banco está no [README do back-end](../server/READM
 
 ## Estrutura
 
+O `App.jsx` decide o que mostrar pelo endereço. As telas nunca chamam a API diretamente: tudo passa pelo `api.js`.
+
+```mermaid
+flowchart TB
+    M["main.jsx"] --> APP{"App.jsx<br/>escolhe pelo endereço"}
+
+    APP -- "/" --> L["Landing<br/>Header, Hero, Pelicula,<br/>ComoFunciona, Numero,<br/>Comecar, Rodape"]
+    APP -- "/entrar" --> E["Entrar"]
+    APP -- "/cadastro" --> C["CriarConta"]
+    APP -- "/conta/*" --> CT["Conta<br/>navegação e sessão"]
+
+    CT --> T1["Início e<br/>Pergunta do dia"]
+    CT --> T2["Acervo e<br/>linha da vida"]
+    CT --> T3["Guardar foto<br/>ou álbum"]
+    CT --> T4["Família, árvore<br/>e convites"]
+    CT --> T5["Perfil, ajustes<br/>e planos"]
+
+    E & C & T1 & T2 & T3 & T4 & T5 --> API["api.js"]
+    API -- "fetch /api/..." --> SRV[("API<br/>back-end")]
+    CT -. "sem login" .-> DEMO["Demonstração<br/>acervo da Maria<br/>src/dados/"]
+```
+
 ```
 src/
   main.jsx               ponto de entrada
@@ -151,6 +173,7 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 | `/conta/familia/...` e `/conta/familias/<id>` | Família, membros e convites |
 | `/conta/arvore` | Árvore da família |
 | `/conta/perfil` | Perfil da pessoa |
+| `/conta/planos` | Plano da conta, uso do espaço e troca de plano |
 | `/conta/conversar` | Perguntas sobre o acervo |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>

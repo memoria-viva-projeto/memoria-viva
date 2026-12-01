@@ -37,10 +37,13 @@ API do Memória Viva: contas, famílias, memórias, fotos e planos.
 
 A API é um único processo Node.js com Express 5, que atende em `/api` na porta 3001. Ela é a única parte do sistema que fala com o banco de dados e com o armazenamento das fotos: o front-end só conversa com a API.
 
-```
-navegador ──► proxy (nginx) ──┬── /       → front-end (arquivos de dist/)
-                              └── /api/*  → API Node :3001 ──┬── MySQL 8
-                                                             └── fotos: pasta local ou bucket S3
+```mermaid
+flowchart LR
+    N["Navegador"] -- "HTTPS" --> P["Proxy reverso<br/>nginx"]
+    P -- "/" --> F["Front-end<br/>dist/"]
+    P -- "/api/*" --> A["API<br/>Node.js + Express 5<br/>porta 3001"]
+    A -- "SQL" --> B[("MySQL 8")]
+    A -- "gravar e entregar" --> S[("Fotos<br/>pasta local ou S3")]
 ```
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
@@ -130,9 +133,17 @@ A API lê as variáveis ao ligar ([`config.js`](config.js)) e não sobe se falta
 
 Cada requisição passa pelas mesmas camadas, cada uma com uma responsabilidade:
 
-```
-rotas/ ──► validacao/ ──► servicos/ ──► dados/ ──► MySQL
-(endereço)  (o dado é válido?)  (regra: pode?)  (SQL)
+```mermaid
+flowchart LR
+    R["Requisição<br/>/api/..."] --> MW["middleware/<br/>sessão: quem está logado?"]
+    MW --> RT["rotas/<br/>qual endereço?"]
+    RT --> V["validacao/<br/>o dado é válido?"]
+    V --> SV["servicos/<br/>a regra permite?"]
+    SV --> DD["dados/<br/>SQL com parâmetros"]
+    DD --> DB[("MySQL 8")]
+    SV --> AR["armazenamento.js"] --> FS[("Fotos")]
+    V -. "400 DADOS_INVALIDOS" .-> E["erros.js<br/>resposta de erro padrão"]
+    SV -. "401 / 404 / 409" .-> E
 ```
 
 | Pasta / arquivo | Responsabilidade |
@@ -151,6 +162,34 @@ rotas/ ──► validacao/ ──► servicos/ ──► dados/ ──► MySQL
 | `testes/` | Testes automatizados |
 
 Os erros têm sempre o formato `{ "erro": { "codigo", "mensagem", "campos"? } }`.
+
+### Exemplo: guardar uma memória com foto
+
+A foto sobe primeiro, sozinha; depois a memória é gravada apontando para ela, numa única transação.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Pessoa
+    participant F as Front-end
+    participant A as API
+    participant S as Armazenamento
+    participant B as MySQL
+
+    P->>F: escolhe a foto e escreve a história
+    F->>A: POST /api/familias/:id/arquivos?tipo=foto
+    A->>A: confere sessão, dona da família, tipo e tamanho
+    A->>S: grava em familias/:id com nome aleatório
+    A->>B: INSERT arquivo
+    A-->>F: 201 { id }
+    F->>A: PUT /api/arquivos/:id/miniatura
+    A->>S: grava a miniatura
+    F->>A: POST /api/familias/:id/memorias { itens: [{ idArquivo }] }
+    A->>A: valida o corpo com Zod
+    A->>B: transação: INSERT memoria, item_memoria, pessoas e etiquetas
+    A-->>F: 201 memória criada
+    F-->>P: memória aparece no acervo
+```
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 

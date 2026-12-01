@@ -105,6 +105,48 @@ As migrações 005 e 006 são as únicas que apagam dados. Antes de aplicá-las 
 
 ## Tabelas
 
+O diagrama mostra as tabelas e as chaves estrangeiras reais do esquema. Cada família tem o próprio acervo: pessoas, memórias e fotos pertencem a uma família, e uma conta (`usuario`) pode ser dona de uma família e membro de outras por meio da sua `pessoa`.
+
+```mermaid
+erDiagram
+    plano ||--o{ usuario : "assina"
+    usuario ||--o{ sessao : "abre"
+    usuario ||--o{ familia : "cria"
+    usuario |o--o{ pessoa : "é"
+    usuario ||--o{ arquivo : "envia"
+
+    familia ||--o{ pessoa : "tem"
+    familia ||--o{ memoria : "guarda"
+    familia ||--o{ arquivo : "armazena"
+    familia ||--o{ laco : "registra"
+    familia ||--o{ convite : "emite"
+
+    pessoa ||--o{ laco : "de / para"
+    pessoa ||--o{ pessoa_gosto : "tem"
+    pessoa ||--o{ convite : "convida"
+    pessoa |o--o{ memoria : "envia"
+    arquivo |o--o{ pessoa : "foto de perfil"
+
+    memoria ||--o{ item_memoria : "contém"
+    arquivo ||--o{ item_memoria : "é usado em"
+    arquivo |o--o{ memoria : "capa"
+    memoria ||--o{ memoria_pessoa : "mostra"
+    pessoa |o--o{ memoria_pessoa : "aparece em"
+    memoria ||--o{ memoria_etiqueta : "etiquetada"
+    item_memoria ||--o{ item_etiqueta : "etiquetado"
+    item_memoria ||--o{ marcacao : "marca rostos"
+    pessoa ||--o{ marcacao : "é marcada"
+
+    memoria ||--o{ comentario : "recebe"
+    memoria ||--o{ reacao : "recebe"
+    memoria ||--o{ compartilhamento : "é compartilhada"
+    memoria ||--o{ sugestao_ia : "recebe"
+    pessoa ||--o{ comentario : "escreve"
+    pessoa ||--o{ reacao : "reage"
+```
+
+As tabelas `configuracao` e `migracao_aplicada` não aparecem no diagrama porque não se ligam às outras: a primeira guarda parâmetros do sistema e a segunda, o controle das migrações.
+
 | Grupo | Tabelas |
 |---|---|
 | Contas e planos | `plano`, `usuario`, `sessao` |

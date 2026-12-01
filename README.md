@@ -16,14 +16,15 @@
 
 ## 🗂️ Índice
 
-- [Sobre o projeto](#-sobre-o-projeto)
-- [Por que existe](#-por-que-existe)
-- [Funcionalidades](#-funcionalidades)
-- [Planos](#-planos)
-- [Tecnologias](#-tecnologias)
-- [Como rodar](#-como-rodar)
-- [Estrutura do repositório](#-estrutura-do-repositório)
-- [Equipe](#-equipe)
+- [Sobre o projeto](#sobre-o-projeto)
+- [Por que existe](#por-que-existe)
+- [Funcionalidades](#funcionalidades)
+- [Planos](#planos)
+- [Tecnologias](#tecnologias)
+- [Arquitetura](#arquitetura)
+- [Como rodar](#como-rodar)
+- [Estrutura do repositório](#estrutura-do-repositório)
+- [Equipe](#equipe)
 - [Licença](#-licença)
 
 ---
@@ -111,6 +112,47 @@ No plano anual, a família paga 10 meses e leva 12.
 | Banco | MySQL 8, criado e atualizado por migrações |
 | Fotos | Pasta local (desenvolvimento) ou bucket S3 (produção) |
 | Testes | Vitest + Supertest |
+
+<div align="right"><a href="#readme-top">voltar ao topo</a></div>
+
+---
+
+## Arquitetura
+
+O Memória Viva tem três partes, publicadas juntas no mesmo domínio. O navegador fala só com o proxy reverso: os arquivos do site saem direto do build do front-end, e tudo o que começa com `/api` vai para a API, que é a única parte que acessa o banco de dados e as fotos.
+
+```mermaid
+flowchart LR
+    U(["Pessoa da família"]) --> N["Navegador"]
+    N -- "HTTPS" --> P["Proxy reverso<br/>nginx"]
+
+    subgraph FRONT["Front-end"]
+        D["Site estático<br/>React 18 + Vite<br/>dist/"]
+    end
+
+    subgraph BACK["Back-end"]
+        A["API REST<br/>Node.js + Express 5<br/>porta 3001"]
+        T["Tarefas automáticas<br/>sessões e contas vencidas"]
+    end
+
+    subgraph DADOS["Dados"]
+        B[("MySQL 8<br/>memoria_viva")]
+        S[("Fotos<br/>pasta local ou bucket S3")]
+    end
+
+    P -- "/" --> D
+    P -- "/api/*" --> A
+    A -- "SQL" --> B
+    A -- "gravar e entregar" --> S
+    T -.-> B
+    T -.-> S
+```
+
+| Camada | Responsabilidade | Documentação |
+|---|---|---|
+| Front-end | Interface da landing e da área logada; chama a API sempre em `/api` | [README do front-end](memoria-viva/src/README.md) |
+| Back-end | Regras de negócio, acesso, sessão e envio de fotos | [README do back-end](memoria-viva/server/README.md) |
+| Banco de dados | Contas, famílias, memórias e planos, versionados por migrações | [README do banco de dados](memoria-viva/db/README.md) |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
