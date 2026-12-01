@@ -48,7 +48,7 @@ describe("Gemini (sem usar chave ou internet)", () => {
     expect(pedido.length).toBeLessThanOrEqual(10);
   });
   it("configura modelo padrão e limite; rejeita modelo não autorizado", () => {
-    expect(config.gemini).toEqual({ chave: "chave-ficticia", modelo: "gemini-3.5-flash-lite", limiteDiario: 2, demo: { ativo: true, limiteDiario: 300 } });
+    expect(config.gemini).toEqual({ chave: "chave-ficticia", modelo: "gemini-3.5-flash-lite", limiteDiario: 2 });
     expect(() => lerConfig({ ...env, GEMINI_MODELO: "modelo-invalido" })).toThrow(/GEMINI_MODELO/);
     expect(() => lerConfig({ ...env, IA_LIMITE_DIARIO: "31" })).toThrow(/IA_LIMITE_DIARIO/);
   });

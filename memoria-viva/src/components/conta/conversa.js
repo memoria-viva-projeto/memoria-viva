@@ -222,25 +222,6 @@ export async function responder({ conversa, sobre, itens }) {
   return continuarContando(conversa, sobre);
 }
 
-/**
- * O que a IA online pode saber na demonstração: a memória da conversa (se houver) e um resumo das outras.
- * Só dados do acervo fictício da Maria; nada de fotos. Cabe no limite do servidor (2500 caracteres).
- */
-export function contextoParaIA(sobre, itens, limite = 2400) {
-  const linha = (m) => [
-    `"${m.titulo}"`,
-    m.quando && `quando: ${m.quando}`,
-    m.lugar && `onde: ${m.lugar}`,
-    m.pessoas?.length && `quem aparece: ${nomes(m.pessoas)}`,
-    m.historia && `história: ${m.historia.replace(/\s+/g, " ").slice(0, 280)}`,
-  ].filter(Boolean).join("; ");
-  const partes = [];
-  if (sobre) partes.push(`Memória desta conversa: ${linha(sobre)}.`);
-  const outras = itens.filter((m) => m.id !== sobre?.id).slice(0, 14);
-  if (outras.length) partes.push(`Outras memórias do acervo:\n${outras.map((m) => `- ${linha(m)}`).join("\n")}`);
-  return partes.join("\n").slice(0, limite);
-}
-
 /** Primeira mensagem de cada conversa. */
 export function abertura(sobre, perguntaDoDia, nome) {
   if (sobre && perguntaDoDia) {

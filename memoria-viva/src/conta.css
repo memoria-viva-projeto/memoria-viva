@@ -7442,15 +7442,19 @@ html[data-movimento="menos"] .ma-cai {
 }
 
 /* Gemini online: controles compactos, integrados ao chat existente. */
-.cz-form button:disabled { opacity:.55; cursor:not-allowed; }
-.cz-gemini-nota { margin:0; }
+.cz-gemini-modos { display:flex; flex-wrap:wrap; gap:8px; padding:8px 16px; border-bottom:1px solid var(--cz-linha); flex:none; font-size:.82rem; }
+.cz-gemini-modos button { border:1px solid var(--cz-linha); border-radius:18px; background:var(--c-cartao); color:inherit; padding:7px 12px; font:inherit; cursor:pointer; }
+.cz-gemini-modos button[aria-pressed="true"] { background:var(--turquesa); border-color:var(--turquesa); color:#fff; font-weight:600; }
+.cz-gemini-modos button:disabled,.cz-form button:disabled { opacity:.55; cursor:not-allowed; }
+.cz-gemini-modos span { flex-basis:100%; }
+.cz-gemini-info { display:grid; gap:7px; flex:none; padding:10px 16px; border-bottom:1px solid var(--cz-linha); font-size:.80rem; line-height:1.4; }
+.cz-gemini-info p,.cz-gemini-nota,.cz-gemini-erro { margin:0; }
 .cz-gemini-consentimento { display:flex; align-items:flex-start; gap:8px; cursor:pointer; }
 .cz-gemini-consentimento input { flex:none; width:18px; height:18px; margin:2px 0 0; accent-color:var(--turquesa); cursor:pointer; }
 .cz-gemini-consentimento a { color:inherit; text-decoration:underline; }
 .cz-gemini-nota { font-size:.75rem; opacity:.85; line-height:1.35; }
-.cz-balao .cz-origem { margin:6px 0 0; font-size:.72rem; line-height:1.3; opacity:.75; font-style:italic; }
-.cz-ia-aviso { margin:8px 2px 0; font-size:.74rem; line-height:1.35; opacity:.85; }
-.cz-gemini-consentimento input:focus-visible { outline:3px solid var(--gema); outline-offset:2px; }
+.cz-gemini-erro { font-size:.82rem; color:var(--urucum); }
+.cz-gemini-modos button:focus-visible,.cz-gemini-consentimento input:focus-visible { outline:3px solid var(--gema); outline-offset:2px; }
 
 /* Privacidade da memória: opção explícita antes de qualquer forma de salvar. */
 .mv-visibilidade { border: 1px solid currentColor; border-radius: 12px; padding: .75rem 1rem; margin: 1rem 0; display: grid; gap: .5rem; min-width: 0; }
@@ -7459,6 +7463,7 @@ html[data-movimento="menos"] .ma-cai {
 .mv-visibilidade input { accent-color: #b64a02; width: 1.15rem; height: 1.15rem; }
 .mv-visibilidade .ed-dica { margin: 0; }
 
+.cz-gemini-recolhido{display:flex;justify-content:flex-end;padding:4px 12px;font-size:.82rem;flex:none}
 
 /* v6 — acervos e seleção de destinos */
-.ac-card{margin:1rem 0}.ac-resumo{display:grid;gap:.4rem;margin:.8rem 0}.ac-resumo span{font-size:.9em}.ac-acoes{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.ac-destinos{display:grid;gap:.5rem;margin-top:.7rem;border-top:1px solid currentColor;padding-top:.6rem}.ac-destinos label{display:flex;gap:.5rem;align-items:center;line-height:1.4}.ac-filtro{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1rem 0}.ac-filtro select{max-width:100%;font:inherit;color:inherit;background:var(--c-fundo,#e9e4d8);border:1px solid currentColor;border-radius:8px;padding:.4rem}.ac-lacos{display:grid;gap:.5rem;padding-left:1.2rem}.ac-filtro select option{color:#182c49;background:#fffdf7}
+.ac-card{margin:1rem 0}.ac-resumo{display:grid;gap:.4rem;margin:.8rem 0}.ac-resumo span{font-size:.9em}.ac-acoes{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.ac-destinos{display:grid;gap:.5rem;margin-top:.7rem;border-top:1px solid currentColor;padding-top:.6rem}.ac-destinos label{display:flex;gap:.5rem;align-items:center;line-height:1.4}.ac-filtro{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1rem 0}.ac-filtro select,.cz-acervo select{max-width:100%;font:inherit;color:inherit;background:var(--c-fundo,#e9e4d8);border:1px solid currentColor;border-radius:8px;padding:.4rem}.ac-lacos{display:grid;gap:.5rem;padding-left:1.2rem}.cz-acervo{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.4rem 1rem;font-size:.85rem}.ac-filtro select option,.cz-acervo select option{color:#182c49;background:#fffdf7}

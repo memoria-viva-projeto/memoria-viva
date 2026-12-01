@@ -1,6 +1,5 @@
 {
   "rewrites": [
-    { "source": "/api/:caminho*", "destination": "https://memoria-viva-api.onrender.com/api/:caminho*" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

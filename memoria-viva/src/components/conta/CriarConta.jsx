@@ -4,7 +4,7 @@ import FaixaAzulejos from "../FaixaAzulejos.jsx";
 import { PARES_URUCUM_ANIL } from "../../azulejaria.js";
 import Icone from "./Icone.jsx";
 import { api } from "../../api.js";
-import { aplicarAjustes, lerAjustes, marcarLogin } from "./efeitos.js";
+import { aplicarAjustes, lerAjustes } from "./efeitos.js";
 import { nascimentoParaServidor } from "./perfilServidor.js";
 import { carregarCatalogo, pessoasTexto, preco } from "./planos.js";
 import "../../planos.css";
@@ -188,7 +188,6 @@ export default function CriarConta() {
                 },
             });
             setDados((d) => ({ ...d, senha: "" })); // a conta existe: a senha sai da memória da página
-            marcarLogin(true); // ao abrir a conta, ela é a da pessoa (nunca a da Maria)
             // o que ela contou nas etapas 2 e 3 vai para a pessoa dela em cada família (o acervo dela e a de quem convidou)
             const perfil = {
                 nome: dados.nome.trim(),

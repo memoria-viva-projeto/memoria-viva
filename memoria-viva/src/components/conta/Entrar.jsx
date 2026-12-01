@@ -6,7 +6,7 @@ import { CONTA } from "../../dados/conta.js";
 import { api } from "../../api.js";
 import Icone from "./Icone.jsx";
 import { dataPorExtenso } from "./ApagarConta.jsx";
-import { lerAjustes, aplicarAjustes, lerPerfil, marcarLogin, teveLogin } from "./efeitos.js";
+import { lerAjustes, aplicarAjustes, lerPerfil, marcarLogin } from "./efeitos.js";
 
 /**
  * Dois caminhos: a conta de demonstração da Maria (sem login) ou e-mail e senha de verdade,
@@ -46,9 +46,7 @@ export default function Entrar() {
   // a demonstração é sem login: se alguém estava logado neste navegador, sai antes, para as contas não se misturarem
   const abrirMaria = () => {
     // escolher a Maria é escolher a demonstração: ela abre mesmo se o servidor não responder
-    const abrir = () => { marcarLogin(false); window.location.href = "/conta"; };
-    if (!teveLogin()) return abrir(); // ninguém entrou neste navegador: nada para sair, abre na hora
-    api("/auth/sair", { metodo: "POST", prazo: 2000 }).catch(() => {}).finally(abrir);
+    api("/auth/sair", { metodo: "POST" }).catch(() => {}).finally(() => { marcarLogin(false); window.location.href = "/conta"; });
   };
 
   const entrar = async (e) => {
@@ -59,7 +57,6 @@ export default function Entrar() {
     setErro("");
     try {
       await api("/auth/entrar", { corpo: { email, senha } });
-      marcarLogin(true); // a conta abre como a da pessoa, nunca como a da Maria
       setSenha("");
       window.location.href = retorno.destino;
     } catch (falha) {
@@ -80,7 +77,6 @@ export default function Entrar() {
     setErro("");
     try {
       await api("/auth/desistir-apagar", { corpo: { email, senha } });
-      marcarLogin(true);
       setSenha("");
       window.location.href = retorno.destino;
     } catch (falha) {

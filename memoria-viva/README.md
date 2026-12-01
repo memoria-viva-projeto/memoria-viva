@@ -64,8 +64,7 @@ O front-end não usa variáveis de ambiente: nenhuma chave ou senha chega ao nav
 | Variável | Padrão | Em produção | Para quê |
 |---|---|---|---|
 | `NODE_ENV` | `development` | `production` | Cookie de sessão só por HTTPS; bloqueia o `db:plano` |
-| `API_PORTA` | `3001` | `10000` (Render) | Porta da API |
-| `TRUST_PROXY` | `0` | `2` (Vercel + Render) | Quantos proxies ficam na frente da API, para o limite de tentativas usar o IP real de cada pessoa |
+| `API_PORTA` | `3001` | `3001` | Porta da API |
 | `DB_HOST` | `localhost` | Endereço do PostgreSQL | |
 | `DB_PORTA` | `5432` | `5432` | |
 | `DB_USUARIO` | obrigatória | Usuário próprio do site, nunca um superusuário | |
@@ -74,16 +73,13 @@ O front-end não usa variáveis de ambiente: nenhuma chave ou senha chega ao nav
 | `DB_SSL_CA` | vazio | Caminho do certificado do provedor, se ele exigir | Nunca desligue a verificação para contornar erro |
 | `DB_NOME` | `memoria_viva` | `memoria_viva` | Só letras, números e `_` |
 | `DB_NOME_TESTE` | `memoria_viva_teste` | Não é usada | Nome-base dos bancos temporários do `npm test`; precisa terminar em `_teste` |
-| `CORS_ORIGENS` | `http://localhost:5173,http://localhost:4173` | Endereço do site na Vercel | Endereços que podem chamar a API (separados por vírgula) |
+| `CORS_ORIGENS` | `http://localhost:5173,http://localhost:4173` | `https://seu-dominio.com.br` | Endereços que podem chamar a API (separados por vírgula) |
 | `SESSAO_DIAS` | `14` | `14` | Dias de sessão sem uso (cada uso renova) |
 | `ARQUIVOS_PASTA` | `armazenamento/` do projeto | Caminho absoluto fora do projeto | Pasta das fotos, no armazenamento local |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | vazio | Chaves do bucket (ou papel IAM do servidor) | Acesso ao bucket, no armazenamento S3 |
 | `GEMINI_API_KEY` | vazio | Chave do Google AI Studio | Chat com IA; sem chave, o chat fica desligado. Nunca vai para o navegador nem para o git |
 | `GEMINI_MODELO` | `gemini-3.5-flash-lite` | Um dos modelos de texto aceitos | Modelo usado no chat |
-| `IA_LIMITE_DIARIO` | `2` | De 1 a 30 | Mensagens de IA por conta e por dia (UTC) |
-| `IA_DEMO` | `sim` | `sim` | Gemini também na conversa da demonstração da Maria, sem login |
-| `IA_DEMO_LIMITE_DIARIO` | `300` | De 1 a 5000 | Teto de mensagens de IA por dia na demonstração, somando todos os visitantes |
-| `LIMITE_TENTATIVAS` | `10` | `30` em eventos | Tentativas por endereço a cada 15 minutos em login, cadastro e convites; no login, só as que falham contam |
+| `IA_LIMITE_DIARIO` | `2` | De 1 a 30 | Mensagens por conta e por dia (UTC) |
 
 Onde as fotos ficam (PostgreSQL, pasta local ou S3, bucket e região) não é variável de ambiente: é definido na tabela `configuracao` do banco, descrita no [README do banco de dados](db/README.md#configuração-do-armazenamento).
 
@@ -111,49 +107,106 @@ Os comandos de cada parte estão na documentação dela: [front-end](src/README.
 
 ## Produção
 
-O Memória Viva fica no ar em três serviços, cada um com uma parte:
+### O que é preciso
 
-| Parte | Serviço | Configuração no projeto |
-|---|---|---|
-| Site (front-end) | **Vercel** | [`vercel.json`](vercel.json): serve o site e repassa `/api/*` para o Render |
-| API (back-end) | **Render** | [`render.yaml`](../render.yaml), na raiz do repositório |
-| Banco de dados e fotos | **Supabase** (PostgreSQL) | As migrações de [`db/migracoes/`](db/migracoes) |
+- Servidor com Node.js 22.9+, um PostgreSQL 16+ (na mesma máquina ou gerenciado, com `DB_SSL=sim`) e um proxy reverso com HTTPS (por exemplo, nginx).
+- Por padrão, as fotos ficam no próprio PostgreSQL. Para volumes grandes, use um **bucket S3** privado (AWS, Cloudflare R2, Backblaze B2 ou MinIO).
+- A porta do banco (5432) nunca fica aberta para a internet: só o servidor da API acessa.
+- **Uma única instância da API.** O limite de tentativas de login e as tarefas automáticas ficam na memória do processo.
+- **HTTPS obrigatório:** com `NODE_ENV=production`, o cookie de sessão só trafega por HTTPS.
+- A API não roda em plataformas só de funções (Vercel, Netlify), porque é um processo contínuo com tarefas periódicas.
 
-```mermaid
-flowchart LR
-    N["Navegador"] -- "HTTPS" --> V["Vercel<br/>site"]
-    V -- "/api/* repassado" --> R["Render<br/>API Node.js"]
-    R -- "TLS verificado" --> S[("Supabase<br/>PostgreSQL e fotos")]
-    R -- "HTTPS" --> G(["Google Gemini"])
+### Passo a passo
+
+```sh
+git clone https://github.com/memoria-viva-projeto/memoria-viva.git /srv/memoria-viva
+cd /srv/memoria-viva/memoria-viva
+npm ci
+# definir as variáveis de ambiente (por exemplo, no arquivo do serviço systemd)
+npm run db:verificar
+npm run db:migrar
+npm run build
+# ligar a API: NODE_ENV=production node server/index.js
 ```
 
-Como a Vercel repassa as chamadas `/api` para o Render, o navegador enxerga site e API no mesmo endereço. Por isso o cookie de login funciona sem nenhuma configuração extra.
+A cada nova versão: `git pull`, `npm ci`, `npm run db:migrar`, `npm run build` e reiniciar a API.
 
-### 1. Banco (Supabase)
+O usuário do PostgreSQL e suas permissões estão no [README do banco de dados](db/README.md#como-criar-e-atualizar-o-banco).
 
-1. Com as credenciais do Supabase no `.env.local`, rode `npm run db:migrar` e depois `npm run db:verificar`, que deve mostrar as migrações `000` a `015` aplicadas.
-2. No painel do Supabase, em **Connect**, copie os dados do **Session pooler** (host, porta 5432, usuário no formato `postgres.<id do projeto>` e banco). Use o pooler: o endereço direto do banco é só IPv6, e o Render não o alcança.
+### Serviço da API (systemd)
 
-### 2. API (Render)
+```ini
+[Unit]
+Description=Memoria Viva API
+After=network.target
+# com o banco na mesma máquina, acrescente aqui o serviço do PostgreSQL
 
-1. No Render, **New → Blueprint** e escolha este repositório. O Render lê o `render.yaml` e cria o serviço `memoria-viva-api`.
-2. Preencha as variáveis pedidas (os limites de IA e de tentativas já vêm ajustados para uso em evento): `DB_HOST`, `DB_USUARIO`, `DB_SENHA` e `DB_NOME` do Session pooler, `CORS_ORIGENS` com o endereço do site na Vercel e, se for usar o chat, `GEMINI_API_KEY`.
-3. Ao terminar o deploy, abra `https://<serviço>.onrender.com/api/saude`. A resposta deve ser `{"ok":true,"banco":"conectado"}`. Se a API não ligar, o log do Render mostra o motivo (em geral, um dado do banco errado).
-4. Se o Render der ao serviço um endereço diferente de `memoria-viva-api.onrender.com`, atualize o destino em [`vercel.json`](vercel.json).
+[Service]
+WorkingDirectory=/srv/memoria-viva/memoria-viva
+EnvironmentFile=/etc/memoria-viva.env
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+User=memoriaviva
 
-O plano gratuito do Render desliga a API depois de 15 minutos sem uso. O primeiro acesso depois disso demora a responder, e as tarefas automáticas só rodam enquanto ela está ligada.
+[Install]
+WantedBy=multi-user.target
+```
 
-### 3. Site (Vercel)
+O usuário do processo precisa ler, gravar e apagar em `ARQUIVOS_PASTA`. Ao receber SIGTERM, a API fecha a porta e as conexões com o banco antes de sair. Os logs vão para a saída padrão (`journalctl -u memoria-viva-api`).
 
-1. No projeto da Vercel, em **Settings → General**, defina **Root Directory** como `memoria-viva`. O build padrão do Vite (`npm run build`, pasta `dist`) já serve.
-2. Publique de novo. A partir daí, cada envio para a `main` atualiza o site e a API sozinhos.
+### Proxy reverso (nginx)
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name seu-dominio.com.br;
+    # ssl_certificate / ssl_certificate_key (por exemplo, Let's Encrypt)
+
+    root /srv/memoria-viva/memoria-viva/dist;
+
+    # envios de até 20 MB por foto, sem guardar o arquivo inteiro no nginx
+    client_max_body_size 25m;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}
+
+server {
+    listen 80;
+    server_name seu-dominio.com.br;
+    return 301 https://$host$request_uri;
+}
+```
+
+<div align="right"><a href="#readme-top">voltar ao topo</a></div>
+
+---
 
 ## Backup
 
 O banco e as fotos andam juntos: pause os envios e copie os dois no mesmo horário. Com as fotos no PostgreSQL (padrão), o backup do banco já leva as fotos.
 
 ```sh
-pg_dump -h <host do Session pooler> -p 5432 -U <usuário> -Fc -f memoria_viva-$(date +%F).dump <banco>
+pg_dump -h 127.0.0.1 -U memoria_viva -Fc -f memoria_viva-$(date +%F).dump memoria_viva
+# S3: ative o versionamento do bucket (ou copie com: aws s3 sync s3://<bucket> <destino>)
+# pasta local: tar czf arquivos-$(date +%F).tgz -C /var/lib/memoria-viva arquivos
 ```
 
 Ao restaurar, restaure os dois antes de ligar a API: a limpeza automática apaga, a cada hora, fotos do armazenamento que não têm registro no banco. O conteúdo é dado pessoal de famílias (LGPD): os backups devem ser criptografados e ter acesso restrito.
@@ -165,14 +218,13 @@ Ao restaurar, restaure os dois antes de ligar a API: a limpeza automática apaga
 ## Checklist de publicação
 
 - [ ] `npm run db:verificar` mostra as migrações `000` a `015` aplicadas e nenhuma foto sem cópia.
-- [ ] `https://<site>.vercel.app/api/saude` responde `{"ok":true,"banco":"conectado"}`, passando pela Vercel até o Render.
-- [ ] Abrir `https://<site>.vercel.app/conta` direto na barra de endereço carrega o site (sem erro 404).
+- [ ] `https://seu-dominio.com.br/api/saude` responde `{"ok":true,"banco":"conectado"}`.
+- [ ] Abrir `https://seu-dominio.com.br/conta` direto na barra de endereço carrega o site (sem erro 404).
 - [ ] Criar conta, sair e entrar de novo; o cookie `mv_sessao` aparece como Secure e HttpOnly.
 - [ ] Guardar uma memória com foto e abri-la em outro aparelho; a foto aparece.
 - [ ] O endereço de uma foto aberto numa janela anônima responde 401 ou 404, nunca a imagem.
 - [ ] Errar a senha em dois aparelhos diferentes: um não bloqueia o outro.
-- [ ] Enviar uma foto grande (perto de 20 MB) pelo site publicado: o envio passa pelo repasse da Vercel.
-- [ ] Reiniciar o serviço no Render: a API volta sozinha e as fotos continuam disponíveis.
+- [ ] Reiniciar o servidor: a API volta sozinha e as fotos continuam disponíveis.
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
@@ -182,8 +234,9 @@ Ao restaurar, restaure os dois antes de ligar a API: a limpeza automática apaga
 
 | Pendência | Efeito | Onde |
 |---|---|---|
-| Render gratuito desliga sem uso | Depois de 15 minutos parada, a API demora a responder no primeiro acesso | Plano do Render |
-| Envio de fotos grandes pela Vercel | A documentação da Vercel não informa o limite de tamanho do repasse; confirmar com uma foto perto de 20 MB depois de publicar | `vercel.json` |
+| Falta `app.set("trust proxy", 1)` | **Obrigatório antes de produção.** Atrás do nginx, a API vê todos com o mesmo IP, e o limite de tentativas de login passa a valer para o site inteiro | `server/app.js` |
+| Não há script `start` nem `engines` | Em produção, a API é ligada com `node server/index.js` | `package.json` |
+| `vercel.json` desatualizado | Descreve uma publicação só do front-end, que não atende mais o projeto | `vercel.json` |
 | Chat com IA em modo de teste | O Gemini é chamado com chave gratuita e só deve receber dados fictícios; antes de uso real, é preciso revisar a política de dados e a cota | `server/integracoes/gemini.js` |
 | Ainda não há pagamento | Escolher e trocar de plano é uma simulação: o plano muda no banco e os limites valem, mas nada é cobrado | `server/servicos/planos.js` |
 

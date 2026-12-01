@@ -12,7 +12,7 @@ const GB = 1024 ** 3;
 /** O catálogo. Sem servidor (ex.: site publicado só com o front), usa a cópia de reserva. */
 export async function carregarCatalogo() {
   try {
-    return await api("/planos", { prazo: 8000 }); // sem resposta logo, mostra o catálogo de reserva
+    return await api("/planos");
   } catch {
     return PLANOS_RESERVA;
   }

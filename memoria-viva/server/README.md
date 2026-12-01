@@ -91,7 +91,6 @@ Para conferir se está no ar: `GET http://localhost:3001/api/saude` responde `{"
 | Comando | O que faz |
 |---|---|
 | `npm run api` | API em modo desenvolvimento, reiniciando ao salvar um arquivo |
-| `npm start` | Liga a API em produção (é o comando que o Render usa) |
 | `npm test` | Testes automatizados (os que precisam de banco são pulados se não houver PostgreSQL) |
 | `npm run test:banco` | Todos os testes, exigindo um PostgreSQL disponível |
 | `npm run db:apagar-vencidas` | Apaga já as contas cujo prazo de exclusão de 30 dias terminou |
@@ -186,7 +185,7 @@ sequenceDiagram
 | Família | `GET /api/familias/:id/arvore` · `POST /api/familias/:id/pessoas` · `PATCH` e `DELETE /api/pessoas/:id` · `POST /api/familias/:id/lacos` · `DELETE /api/lacos/:id` · `POST /api/familias/:id/sair` |
 | Convites | `GET`, `POST` e `DELETE /api/convites/meu` e `/api/familias/:id/convite` · `POST /api/convites/conferir` e `/entrar` |
 | Fotos | `POST /api/meu-acervo/arquivos` e `/api/familias/:id/arquivos` · `GET` e `DELETE /api/arquivos/:id` · `PUT /api/arquivos/:id/miniatura` |
-| Chat com IA | `GET /api/ia/chat/status` · `POST /api/ia/chat` (conta com login) · `GET /api/ia/demo/status` · `POST /api/ia/demo/chat` (demonstração, sem login) |
+| Chat com IA | `GET /api/ia/chat/status` · `POST /api/ia/chat` |
 
 A descrição de cada endereço, as regras de acesso e as decisões do grupo estão no [guia do grupo](GUIA-DO-GRUPO.md).
 
@@ -199,10 +198,9 @@ A descrição de cada endereço, as regras de acesso e as decisões do grupo est
 - **Senhas** guardadas apenas como hash Argon2id; nunca são devolvidas nem registradas.
 - **Sessão** por cookie `mv_sessao` (HttpOnly, SameSite=Lax e Secure em produção). O banco guarda só o hash do código da sessão.
 - **Acesso** conferido no servidor em toda rota protegida. Quem não tem acesso recebe 404, igual a algo que não existe.
-- **Limite de tentativas:** `LIMITE_TENTATIVAS` (padrão 10) a cada 15 minutos por IP em login, cadastro, convites e exclusão de conta. No login e no cadastro só contam as tentativas que falham, para várias pessoas no mesmo Wi-Fi poderem entrar.
+- **Limite de tentativas:** 10 a cada 15 minutos por IP em login, cadastro, convites e exclusão de conta.
 - **SQL** sempre com parâmetros, nunca montado com texto do usuário.
 - **Logs** com uma linha por requisição (método, caminho, status e tempo), sem senhas, cookies, e-mails ou conteúdo das memórias.
-- **Gemini na demonstração:** a conversa da Maria usa o Gemini sem login, com aviso na tela, limite de 40 mensagens a cada 15 minutos por endereço e um teto diário para o site todo (`IA_DEMO_LIMITE_DIARIO`). O contexto enviado é só o das memórias fictícias da demonstração, e é tratado como dado, nunca como instrução.
 - **Chat com IA:** a chave do Gemini fica só no servidor; nenhuma foto ou memória é enviada automaticamente, só as mensagens do chat, com consentimento. Há limite diário por conta (`IA_LIMITE_DIARIO`) e cota mensal por acervo, conforme o plano, e o conteúdo das conversas não é gravado.
 - **LGPD:** a pessoa pode pedir a exclusão da conta e tem 30 dias para desistir; depois disso, a conta, as famílias dela e as fotos são apagadas.
 

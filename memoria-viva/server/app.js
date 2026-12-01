@@ -19,9 +19,6 @@ import { criarArmazenamento } from "./armazenamento.js";
 export function criarApp({ pool, config, limiteTentativas, fetchGemini, armazenamento = criarArmazenamento(config.arquivosPasta) } = {}) {
   const app = express();
   app.disable("x-powered-by"); // não anuncia qual servidor é
-  limiteTentativas ??= config.limiteTentativas; // os testes passam o próprio valor
-  // atrás de proxies (Vercel e Render), o IP real da pessoa vem no X-Forwarded-For
-  if (config.confiarProxy) app.set("trust proxy", config.confiarProxy);
 
   // Log de cada requisição: método, caminho, status e tempo. Sem corpo, sem query, sem cookies.
   if (config.ambiente !== "test") {

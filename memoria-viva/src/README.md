@@ -176,7 +176,7 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 | `/conta/arvore` | Árvore da família |
 | `/conta/perfil` | Perfil da pessoa |
 | `/conta/planos` | Plano da conta, uso do espaço e troca de plano |
-| `/conta/conversar` | Conversa com a IA: cada resposta tenta o Gemini (na demonstração, com as memórias da Maria; na conta real, com a autorização da pessoa) e, se ele não responder, usa a resposta pronta montada a partir do acervo |
+| `/conta/conversar` | Chat com IA (Google Gemini, em modo de teste) |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
@@ -185,7 +185,7 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 ## Comunicação com a API
 
 - Toda chamada passa por [`api.js`](api.js), sempre no caminho relativo `/api/...`.
-- A sessão fica num cookie `HttpOnly` criado pela API. Por isso **front-end e API precisam estar no mesmo domínio**: em desenvolvimento, o proxy do Vite cuida disso; em produção, a Vercel repassa `/api` para a API no Render.
+- A sessão fica num cookie `HttpOnly` criado pela API. Por isso **front-end e API precisam estar no mesmo domínio**: em desenvolvimento, o proxy do Vite cuida disso; em produção, o proxy reverso (nginx).
 - O front-end não usa variáveis de ambiente: nada de chave ou senha vai para o navegador.
 - Os erros da API chegam sempre no formato `{ "erro": { "codigo", "mensagem", "campos"? } }`, com uma mensagem pronta para mostrar à pessoa.
 
@@ -211,7 +211,7 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 npm run build      # gera dist/ com arquivos estáticos
 ```
 
-O `dist/` é publicado na Vercel. O [`vercel.json`](../vercel.json) repassa `/api` para a API e manda os outros endereços para o `index.html`, para as rotas do navegador funcionarem ao abrir um endereço direto. A publicação completa está no [guia de instalação e produção](../README.md#produção).
+O `dist/` é servido pelo mesmo proxy reverso que encaminha `/api` para a API, com `try_files $uri /index.html` para as rotas do navegador funcionarem ao abrir um endereço direto. A publicação completa está no [guia de instalação e produção](../README.md#produção).
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 

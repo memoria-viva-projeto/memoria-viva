@@ -47,30 +47,21 @@ export function enviarArquivo(caminho, blob, { metodo = "POST", onProgresso, con
   });
 }
 
-/**
- * api("/auth/entrar", { corpo: { email, senha } }) → resposta em JSON, ou lança ErroDaApi.
- * prazo: quanto esperar (ms). Sem resposta nesse tempo, conta como "sem conexão", e a tela segue
- * (por exemplo, a Maria abre). O padrão cobre a API no Render acordando depois de parada.
- */
-export async function api(caminho, { metodo, corpo, conta, prazo = 60000 } = {}) {
+/** api("/auth/entrar", { corpo: { email, senha } }) → resposta em JSON, ou lança ErroDaApi. */
+export async function api(caminho, { metodo, corpo, conta } = {}) {
   let r;
-  const controle = new AbortController();
-  const relogio = setTimeout(() => controle.abort(), prazo);
   try {
     r = await fetch(`/api${caminho}`, {
-      signal: controle.signal,
       method: metodo || (corpo ? "POST" : "GET"),
       credentials: "same-origin",
       headers: { ...(corpo ? { "Content-Type": "application/json" } : {}), ...(conta != null ? { "X-MV-Conta": String(conta) } : {}) },
       body: corpo ? JSON.stringify(corpo) : undefined,
     });
   } catch {
-    clearTimeout(relogio);
     throw new ErroDaApi(0, "SEM_CONEXAO", SEM_SERVIDOR);
   }
-  if (r.status === 204) { clearTimeout(relogio); return null; }
+  if (r.status === 204) return null;
   const dados = await r.json().catch(() => null);
-  clearTimeout(relogio);
   if (r.ok) return dados;
   const e = dados?.erro;
   // a sessão acabou no meio do uso (venceu ou saiu em outra aba): volta para entrar e, depois, para esta página.
