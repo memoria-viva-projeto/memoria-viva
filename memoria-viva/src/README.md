@@ -38,7 +38,7 @@ O front-end é uma aplicação React de página única (SPA) com duas áreas:
 | Área | O que tem |
 |---|---|
 | **Landing** | Página pública de apresentação: o que é o Memória Viva, como funciona e como começar |
-| **Área logada** | Onde a família guarda e revê as memórias: acervo, álbuns, árvore da família, linha da vida, perfil, convites, planos e ajustes |
+| **Área logada** | Onde a família guarda e revê as memórias: acervo pessoal e acervos das famílias, álbuns, feed da família, árvore, linha da vida, chat com IA, perfil, convites, planos e ajustes |
 
 Sem login, a página `/conta` abre uma **demonstração** com o acervo de exemplo da Maria, para quem quer conhecer o produto antes de criar a conta.
 
@@ -116,13 +116,14 @@ flowchart TB
     APP -- "/cadastro" --> C["CriarConta"]
     APP -- "/conta/*" --> CT["Conta<br/>navegação e sessão"]
 
-    CT --> T1["Início e<br/>Pergunta do dia"]
-    CT --> T2["Acervo e<br/>linha da vida"]
-    CT --> T3["Guardar foto<br/>ou álbum"]
+    CT --> T1["Início, feed<br/>e Pergunta do dia"]
+    CT --> T2["Meus acervos e<br/>linha da vida"]
+    CT --> T3["Guardar e publicar<br/>em famílias"]
     CT --> T4["Família, árvore<br/>e convites"]
-    CT --> T5["Perfil, ajustes<br/>e planos"]
+    CT --> T5["Conversar<br/>chat com IA"]
+    CT --> T6["Perfil, ajustes<br/>e planos"]
 
-    E & C & T1 & T2 & T3 & T4 & T5 --> API["api.js"]
+    E & C & T1 & T2 & T3 & T4 & T5 & T6 --> API["api.js"]
     API -- "fetch /api/..." --> SRV[("API<br/>back-end")]
     CT -. "sem login" .-> DEMO["Demonstração<br/>acervo da Maria<br/>src/dados/"]
 ```
@@ -167,6 +168,7 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 | `/entrar` | Login |
 | `/cadastro` | Criação de conta (aceita código de convite da família) |
 | `/conta` | Início da área logada (ou a demonstração, sem login) |
+| `/conta/acervos` | Meus acervos: o pessoal e os das famílias em que a pessoa entrou |
 | `/conta/historia` | Acervo e linha da vida |
 | `/conta/guardar/...` | Guardar uma foto ou um álbum |
 | `/conta/memoria/<id>` | Uma memória aberta |
@@ -174,7 +176,7 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 | `/conta/arvore` | Árvore da família |
 | `/conta/perfil` | Perfil da pessoa |
 | `/conta/planos` | Plano da conta, uso do espaço e troca de plano |
-| `/conta/conversar` | Perguntas sobre o acervo |
+| `/conta/conversar` | Chat com IA (Google Gemini, em modo de teste) |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 

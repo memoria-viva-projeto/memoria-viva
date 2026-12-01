@@ -9,7 +9,7 @@ Como configurar, rodar e publicar o Memória Viva.
 <br/>
 
 [![Node.js](https://img.shields.io/badge/Node.js_22.9+-B85D3B?style=for-the-badge&logo=nodedotjs&logoColor=F5DF8D&labelColor=1E375A)](https://nodejs.org)
-[![MySQL](https://img.shields.io/badge/MySQL_8-B85D3B?style=for-the-badge&logo=mysql&logoColor=F5DF8D&labelColor=1E375A)](https://www.mysql.com)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16+-B85D3B?style=for-the-badge&logo=postgresql&logoColor=F5DF8D&labelColor=1E375A)](https://www.postgresql.org)
 
 </div>
 
@@ -48,7 +48,7 @@ Esta pasta reúne as três partes do projeto, que compartilham o mesmo `package.
 | Item | Versão | Observação |
 |---|---|---|
 | Node.js | 22.9 ou mais novo | Os scripts usam `--env-file-if-exists` |
-| MySQL | 8.0 ou mais novo | MariaDB não é compatível (collation `utf8mb4_0900_ai_ci`) |
+| PostgreSQL | 16 ou mais novo | Local ou gerenciado (por exemplo, Supabase); validado na 16.16 |
 | npm | O que acompanha o Node.js | |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
@@ -65,18 +65,23 @@ O front-end não usa variáveis de ambiente: nenhuma chave ou senha chega ao nav
 |---|---|---|---|
 | `NODE_ENV` | `development` | `production` | Cookie de sessão só por HTTPS; bloqueia o `db:plano` |
 | `API_PORTA` | `3001` | `3001` | Porta da API |
-| `DB_HOST` | `localhost` | Endereço do MySQL | |
-| `DB_PORTA` | `3306` | `3306` | |
-| `DB_USUARIO` | obrigatória | Usuário próprio do site, nunca o root | |
+| `DB_HOST` | `localhost` | Endereço do PostgreSQL | |
+| `DB_PORTA` | `5432` | `5432` | |
+| `DB_USUARIO` | obrigatória | Usuário próprio do site, nunca um superusuário | |
 | `DB_SENHA` | vazio | Senha desse usuário | |
+| `DB_SSL` | `nao` | `sim` para banco remoto | Conexão com TLS, verificando certificado e endereço |
+| `DB_SSL_CA` | vazio | Caminho do certificado do provedor, se ele exigir | Nunca desligue a verificação para contornar erro |
 | `DB_NOME` | `memoria_viva` | `memoria_viva` | Só letras, números e `_` |
-| `DB_NOME_TESTE` | `memoria_viva_teste` | Não é usada | Banco do `npm test`, apagado a cada execução; precisa terminar em `_teste` |
+| `DB_NOME_TESTE` | `memoria_viva_teste` | Não é usada | Nome-base dos bancos temporários do `npm test`; precisa terminar em `_teste` |
 | `CORS_ORIGENS` | `http://localhost:5173,http://localhost:4173` | `https://seu-dominio.com.br` | Endereços que podem chamar a API (separados por vírgula) |
 | `SESSAO_DIAS` | `14` | `14` | Dias de sessão sem uso (cada uso renova) |
 | `ARQUIVOS_PASTA` | `armazenamento/` do projeto | Caminho absoluto fora do projeto | Pasta das fotos, no armazenamento local |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | vazio | Chaves do bucket (ou papel IAM do servidor) | Acesso ao bucket, no armazenamento S3 |
+| `GEMINI_API_KEY` | vazio | Chave do Google AI Studio | Chat com IA; sem chave, o chat fica desligado. Nunca vai para o navegador nem para o git |
+| `GEMINI_MODELO` | `gemini-3.5-flash-lite` | Um dos modelos de texto aceitos | Modelo usado no chat |
+| `IA_LIMITE_DIARIO` | `2` | De 1 a 30 | Mensagens por conta e por dia (UTC) |
 
-Onde as fotos ficam (pasta local ou S3, bucket e região) não é variável de ambiente: é definido na tabela `configuracao` do banco, descrita no [README do banco de dados](db/README.md#configuração-do-armazenamento).
+Onde as fotos ficam (PostgreSQL, pasta local ou S3, bucket e região) não é variável de ambiente: é definido na tabela `configuracao` do banco, descrita no [README do banco de dados](db/README.md#configuração-do-armazenamento).
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
@@ -90,7 +95,9 @@ Os comandos estão no [início rápido do README principal](../README.md#como-ro
 - `npm run db:verificar` mostra o estado do banco sem alterar nada. É útil antes do primeiro `db:migrar`.
 - O site em `localhost:5173` repassa as chamadas a `/api` para a API, então os dois terminais (`npm run api` e `npm run dev`) precisam estar abertos.
 
-**Sem a senha do MySQL da máquina:** `npm run db:local` liga um MySQL só do projeto, sem senha, na porta definida em `DB_PORTA` (padrão 3307). No `.env.local`, use `DB_HOST=127.0.0.1`, `DB_PORTA=3307` e `DB_SENHA` vazio. É preciso ter o MySQL Server 8 instalado em `C:\Program Files\MySQL` (ou informar o caminho do `mysqld` em `MYSQLD`). Se a porta 3307 estiver ocupada, use outra, como 3308.
+**PostgreSQL local:** instale e inicie o PostgreSQL antes (no Windows, pelo instalador oficial; ele cria o serviço e pede a senha do usuário `postgres`). Use essa senha no `.env.local`. O `npm run db:local` confere se a conexão funciona. Se o usuário não puder criar bancos, crie o banco vazio pelo pgAdmin, conforme o [README do banco de dados](db/README.md#como-criar-e-atualizar-o-banco).
+
+**Chat com IA:** para testar, gere uma chave gratuita no [Google AI Studio](https://aistudio.google.com/api-keys) e coloque em `GEMINI_API_KEY`. O chat está em modo de teste: use só dados fictícios.
 
 Os comandos de cada parte estão na documentação dela: [front-end](src/README.md#como-rodar), [back-end](server/README.md#como-rodar) e [banco de dados](db/README.md#como-criar-e-atualizar-o-banco).
 
@@ -102,8 +109,9 @@ Os comandos de cada parte estão na documentação dela: [front-end](src/README.
 
 ### O que é preciso
 
-- Servidor com Node.js 22.9+, MySQL 8 e um proxy reverso com HTTPS (por exemplo, nginx).
-- Um **bucket S3** privado para as fotos (AWS, Cloudflare R2, Backblaze B2 ou MinIO). Sem bucket, é possível usar uma pasta local, desde que o disco seja persistente.
+- Servidor com Node.js 22.9+, um PostgreSQL 16+ (na mesma máquina ou gerenciado, com `DB_SSL=sim`) e um proxy reverso com HTTPS (por exemplo, nginx).
+- Por padrão, as fotos ficam no próprio PostgreSQL. Para volumes grandes, use um **bucket S3** privado (AWS, Cloudflare R2, Backblaze B2 ou MinIO).
+- A porta do banco (5432) nunca fica aberta para a internet: só o servidor da API acessa.
 - **Uma única instância da API.** O limite de tentativas de login e as tarefas automáticas ficam na memória do processo.
 - **HTTPS obrigatório:** com `NODE_ENV=production`, o cookie de sessão só trafega por HTTPS.
 - A API não roda em plataformas só de funções (Vercel, Netlify), porque é um processo contínuo com tarefas periódicas.
@@ -123,14 +131,15 @@ npm run build
 
 A cada nova versão: `git pull`, `npm ci`, `npm run db:migrar`, `npm run build` e reiniciar a API.
 
-O usuário do MySQL e suas permissões estão no [README do banco de dados](db/README.md#como-criar-e-atualizar-o-banco).
+O usuário do PostgreSQL e suas permissões estão no [README do banco de dados](db/README.md#como-criar-e-atualizar-o-banco).
 
 ### Serviço da API (systemd)
 
 ```ini
 [Unit]
 Description=Memoria Viva API
-After=network.target mysql.service
+After=network.target
+# com o banco na mesma máquina, acrescente aqui o serviço do PostgreSQL
 
 [Service]
 WorkingDirectory=/srv/memoria-viva/memoria-viva
@@ -192,10 +201,10 @@ server {
 
 ## Backup
 
-O banco e as fotos andam juntos: copie os dois no mesmo horário.
+O banco e as fotos andam juntos: pause os envios e copie os dois no mesmo horário. Com as fotos no PostgreSQL (padrão), o backup do banco já leva as fotos.
 
 ```sh
-mysqldump --single-transaction --routines memoria_viva > memoria_viva-$(date +%F).sql
+pg_dump -h 127.0.0.1 -U memoria_viva -Fc -f memoria_viva-$(date +%F).dump memoria_viva
 # S3: ative o versionamento do bucket (ou copie com: aws s3 sync s3://<bucket> <destino>)
 # pasta local: tar czf arquivos-$(date +%F).tgz -C /var/lib/memoria-viva arquivos
 ```
@@ -208,11 +217,11 @@ Ao restaurar, restaure os dois antes de ligar a API: a limpeza automática apaga
 
 ## Checklist de publicação
 
-- [ ] `npm run db:verificar` mostra as migrações `000` a `008` aplicadas.
+- [ ] `npm run db:verificar` mostra as migrações `000` a `015` aplicadas e nenhuma foto sem cópia.
 - [ ] `https://seu-dominio.com.br/api/saude` responde `{"ok":true,"banco":"conectado"}`.
 - [ ] Abrir `https://seu-dominio.com.br/conta` direto na barra de endereço carrega o site (sem erro 404).
 - [ ] Criar conta, sair e entrar de novo; o cookie `mv_sessao` aparece como Secure e HttpOnly.
-- [ ] Guardar uma memória com foto; o arquivo aparece no bucket (ou em `ARQUIVOS_PASTA`) em `familias/<id>/`.
+- [ ] Guardar uma memória com foto e abri-la em outro aparelho; a foto aparece.
 - [ ] O endereço de uma foto aberto numa janela anônima responde 401 ou 404, nunca a imagem.
 - [ ] Errar a senha em dois aparelhos diferentes: um não bloqueia o outro.
 - [ ] Reiniciar o servidor: a API volta sozinha e as fotos continuam disponíveis.
@@ -228,6 +237,7 @@ Ao restaurar, restaure os dois antes de ligar a API: a limpeza automática apaga
 | Falta `app.set("trust proxy", 1)` | **Obrigatório antes de produção.** Atrás do nginx, a API vê todos com o mesmo IP, e o limite de tentativas de login passa a valer para o site inteiro | `server/app.js` |
 | Não há script `start` nem `engines` | Em produção, a API é ligada com `node server/index.js` | `package.json` |
 | `vercel.json` desatualizado | Descreve uma publicação só do front-end, que não atende mais o projeto | `vercel.json` |
+| Chat com IA em modo de teste | O Gemini é chamado com chave gratuita e só deve receber dados fictícios; antes de uso real, é preciso revisar a política de dados e a cota | `server/integracoes/gemini.js` |
 | Ainda não há pagamento | Escolher e trocar de plano é uma simulação: o plano muda no banco e os limites valem, mas nada é cobrado | `server/servicos/planos.js` |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>

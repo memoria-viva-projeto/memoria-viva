@@ -4,7 +4,7 @@
 
 ### Back-end
 
-API do Memória Viva: contas, famílias, memórias, fotos e planos.
+API do Memória Viva: contas, famílias, memórias, fotos, feed, planos e chat com IA.
 
 <br/>
 
@@ -34,7 +34,7 @@ API do Memória Viva: contas, famílias, memórias, fotos e planos.
 
 ## Visão geral
 
-A API é um único processo Node.js com Express 5, que atende em `/api` na porta 3001. Ela é a única parte do sistema que fala com o banco de dados e com o armazenamento das fotos: o front-end só conversa com a API. O lugar dela no sistema está no [diagrama de arquitetura](../../README.md#arquitetura) do README principal.
+A API é um único processo Node.js com Express 5, que atende em `/api` na porta 3001. Ela é a única parte do sistema que fala com o banco de dados, com o armazenamento das fotos e com o Google Gemini: o front-end só conversa com a API, e nenhuma chave chega ao navegador. O lugar dela no sistema está no [diagrama de arquitetura](../../README.md#arquitetura) do README principal.
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
@@ -59,13 +59,14 @@ A API é um único processo Node.js com Express 5, que atende em `/api` na porta
 |---|---|
 | Node.js 22.9+ | Ambiente de execução |
 | Express 5 | Servidor HTTP e rotas |
-| mysql2 | Conexão com o MySQL 8 |
+| pg (node-postgres) | Conexão com o PostgreSQL 16+, com TLS verificado opcional |
 | Zod | Validação dos dados recebidos |
 | @node-rs/argon2 | Hash de senha com Argon2id |
 | cookie-parser | Leitura do cookie de sessão |
 | cors | Origens autorizadas a chamar a API |
 | express-rate-limit | Limite de tentativas em login, cadastro e convites |
-| @aws-sdk/client-s3 | Armazenamento das fotos em bucket S3 |
+| @aws-sdk/client-s3 | Armazenamento das fotos em bucket S3 (opcional) |
+| Google Gemini (API REST) | Chat com IA, chamado só pelo servidor |
 | Vitest + Supertest | Testes automatizados |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
@@ -74,10 +75,10 @@ A API é um único processo Node.js com Express 5, que atende em `/api` na porta
 
 ## Como rodar
 
-**Pré-requisitos:** Node.js 22.9 ou mais novo e MySQL 8. Os comandos rodam na pasta `memoria-viva/`.
+**Pré-requisitos:** Node.js 22.9 ou mais novo e PostgreSQL 16+. Os comandos rodam na pasta `memoria-viva/`.
 
 ```sh
-npm install
+npm ci
 cp .env.example .env.local   # preencha DB_USUARIO e DB_SENHA
 npm run db:migrar            # cria o banco e aplica as migrações
 npm run api                  # API em http://localhost:3001
@@ -90,7 +91,8 @@ Para conferir se está no ar: `GET http://localhost:3001/api/saude` responde `{"
 | Comando | O que faz |
 |---|---|
 | `npm run api` | API em modo desenvolvimento, reiniciando ao salvar um arquivo |
-| `npm test` | Testes automatizados |
+| `npm test` | Testes automatizados (os que precisam de banco são pulados se não houver PostgreSQL) |
+| `npm run test:banco` | Todos os testes, exigindo um PostgreSQL disponível |
 | `npm run db:apagar-vencidas` | Apaga já as contas cujo prazo de exclusão de 30 dias terminou |
 | `npm run db:plano -- email "Família"` | Troca o plano de uma conta (somente em desenvolvimento) |
 
@@ -111,8 +113,9 @@ flowchart LR
     RT --> V["validacao/<br/>o dado é válido?"]
     V --> SV["servicos/<br/>a regra permite?"]
     SV --> DD["dados/<br/>SQL com parâmetros"]
-    DD --> DB[("MySQL 8")]
+    DD --> DB[("PostgreSQL")]
     SV --> AR["armazenamento.js"] --> FS[("Fotos")]
+    SV --> GM["integracoes/gemini.js"] --> G(["Google Gemini"])
     V -. "400 DADOS_INVALIDOS" .-> E["erros.js<br/>resposta de erro padrão"]
     SV -. "401 / 404 / 409" .-> E
 ```
@@ -122,14 +125,15 @@ flowchart LR
 | `index.js` | Liga o servidor, agenda as tarefas automáticas e encerra com segurança |
 | `app.js` | Monta o Express: CORS, JSON, cookie, sessão, rotas e tratamento de erros |
 | `config.js` | Lê e valida as variáveis de ambiente |
-| `db.js` | Conexões com o MySQL (sempre em UTC) e transações |
+| `db.js` | Conexões com o PostgreSQL (sempre em UTC) e transações |
 | `erros.js` | Formato único de erro da API |
-| `armazenamento.js` | Gravação e leitura das fotos (pasta local ou S3) |
+| `armazenamento.js` | Gravação e leitura das fotos (PostgreSQL, pasta local ou S3) |
+| `integracoes/` | Chamada ao Google Gemini, feita só pelo servidor |
 | `middleware/` | Sessão: identifica quem está logado e exige login nas rotas protegidas |
 | `rotas/` | Endereços da API; apenas chamam a validação e o serviço |
 | `validacao/` | Regras de formato com Zod |
 | `servicos/` | Regras de negócio e de acesso |
-| `dados/` | Todo o SQL, sempre com parâmetros (`?`) |
+| `dados/` | Todo o SQL, sempre com parâmetros (`?`, convertidos para `$1`, `$2`) |
 | `testes/` | Testes automatizados |
 
 Os erros têm sempre o formato `{ "erro": { "codigo", "mensagem", "campos"? } }`.
@@ -145,7 +149,7 @@ sequenceDiagram
     participant F as Front-end
     participant A as API
     participant S as Armazenamento
-    participant B as MySQL
+    participant B as PostgreSQL
 
     P->>F: escolhe a foto e escreve a história
     F->>A: POST /api/familias/:id/arquivos?tipo=foto
@@ -174,11 +178,14 @@ sequenceDiagram
 | Autenticação | `POST /api/auth/cadastro`, `/entrar`, `/sair`, `/desistir-apagar` · `GET /api/auth/sessao` |
 | Conta | `PATCH /api/conta/ajustes` · `GET` e `POST /api/conta/apagar` |
 | Planos | `GET /api/planos` · `GET` e `POST /api/conta/plano` |
-| Memórias | `GET` e `POST /api/familias/:id/memorias` · `GET`, `PUT` e `DELETE /api/memorias/:id` |
-| Linha da vida | `GET /api/familias/:id/linha` |
-| Família | `GET /api/familias/:id/arvore` · `POST /api/familias/:id/pessoas` · `PATCH` e `DELETE /api/pessoas/:id` · `POST /api/familias/:id/lacos` · `DELETE /api/lacos/:id` |
-| Convites | `GET`, `POST` e `DELETE /api/familias/:id/convite` · `POST /api/convites/conferir` e `/entrar` |
-| Fotos | `POST /api/familias/:id/arquivos` · `GET` e `DELETE /api/arquivos/:id` · `PUT /api/arquivos/:id/miniatura` |
+| Memórias | `GET` e `POST /api/meu-acervo/memorias` e `/api/familias/:id/memorias` · `GET`, `PUT` e `DELETE /api/memorias/:id` |
+| Publicação em famílias | `GET /api/memorias/:id/publicacoes` · `POST /api/memorias/:id/publicar` |
+| Feed da família | `GET /api/feed-familia` · `GET /api/memorias/:id/interacoes` · `PUT .../curtida` e `.../presenca` · `POST .../comentarios` e `.../denuncias` · `DELETE .../comentarios/:id` · `PUT .../denuncias/:id` |
+| Linha da vida | `GET /api/meu-acervo/linha` e `/api/familias/:id/linha` |
+| Família | `GET /api/familias/:id/arvore` · `POST /api/familias/:id/pessoas` · `PATCH` e `DELETE /api/pessoas/:id` · `POST /api/familias/:id/lacos` · `DELETE /api/lacos/:id` · `POST /api/familias/:id/sair` |
+| Convites | `GET`, `POST` e `DELETE /api/convites/meu` e `/api/familias/:id/convite` · `POST /api/convites/conferir` e `/entrar` |
+| Fotos | `POST /api/meu-acervo/arquivos` e `/api/familias/:id/arquivos` · `GET` e `DELETE /api/arquivos/:id` · `PUT /api/arquivos/:id/miniatura` |
+| Chat com IA | `GET /api/ia/chat/status` · `POST /api/ia/chat` |
 
 A descrição de cada endereço, as regras de acesso e as decisões do grupo estão no [guia do grupo](GUIA-DO-GRUPO.md).
 
@@ -194,6 +201,7 @@ A descrição de cada endereço, as regras de acesso e as decisões do grupo est
 - **Limite de tentativas:** 10 a cada 15 minutos por IP em login, cadastro, convites e exclusão de conta.
 - **SQL** sempre com parâmetros, nunca montado com texto do usuário.
 - **Logs** com uma linha por requisição (método, caminho, status e tempo), sem senhas, cookies, e-mails ou conteúdo das memórias.
+- **Chat com IA:** a chave do Gemini fica só no servidor; nenhuma foto ou memória é enviada automaticamente, só as mensagens do chat, com consentimento. Há limite diário por conta (`IA_LIMITE_DIARIO`) e cota mensal por acervo, conforme o plano, e o conteúdo das conversas não é gravado.
 - **LGPD:** a pessoa pode pedir a exclusão da conta e tem 30 dias para desistir; depois disso, a conta, as famílias dela e as fotos são apagadas.
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
@@ -202,7 +210,7 @@ A descrição de cada endereço, as regras de acesso e as decisões do grupo est
 
 ## Armazenamento das fotos
 
-- As fotos ficam numa **pasta local** (desenvolvimento) ou num **bucket S3 privado** (produção). A escolha fica na tabela `configuracao` do banco; as chaves de acesso ficam só no ambiente.
+- As fotos ficam **no próprio PostgreSQL** (padrão), numa **pasta local** ou num **bucket S3 privado**. A escolha fica na tabela `configuracao` do banco; as chaves de acesso ficam só no ambiente.
 - O banco guarda apenas a subpasta e o nome do arquivo, nunca uma URL. A foto só sai por `GET /api/arquivos/:id`, que confere quem pode vê-la.
 - Formatos conferidos pelo conteúdo do arquivo: JPEG, PNG, WebP e GIF (miniaturas em JPEG).
 - Limites: 20 MB por foto, 2 MB por miniatura, e o total do acervo respeita o espaço do plano.
@@ -232,7 +240,7 @@ Por isso a API deve rodar como **uma única instância**, num servidor com proce
 npm test
 ```
 
-Os testes usam Vitest e Supertest e rodam contra o banco `memoria_viva_teste`, recriado a cada execução; o banco de verdade nunca é tocado. Eles cobrem autenticação, memórias, fotos, família, convites, planos, linha da vida, exclusão de conta, migrações e o armazenamento S3 (com um S3 simulado). Além do caminho certo, cada grupo testa quem não pode: sem login responde 401, e conta de outra família responde 404.
+Os testes usam Vitest e Supertest. Cada execução cria um banco temporário próprio, com nome terminado em `_teste`, e apaga só ele no fim; o banco de verdade nunca é tocado. Eles cobrem autenticação, memórias, fotos, família, convites, planos, linha da vida, feed, múltiplos acervos, privacidade, chat com IA (com o Gemini simulado), exclusão de conta, migrações e os armazenamentos PostgreSQL e S3. Além do caminho certo, cada grupo testa quem não pode: sem login responde 401, e conta de outra família responde 404.
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 

@@ -71,6 +71,8 @@ As fotos antigas se perdem em caixas, os nomes de quem aparece nelas se perdem c
 |  **Perguntar** | Perguntas sobre a família respondidas a partir do acervo, sempre mostrando a fonte; a família confirma |
 |  **Pergunta do dia** | Uma pergunta por dia para puxar lembranças e completar o acervo |
 |  **Família e convites** | Convide parentes por código para guardar e comentar juntos |
+|  **Meus acervos** | Um acervo pessoal e os acervos das famílias em que a pessoa entrou, cada um com seu espaço |
+|  **Feed da família** | As memórias publicadas pela família, com filtros, comentários, reações, "eu estava lá" e denúncias |
 |  **Comentários e reações** | Cada um acrescenta o que lembra em cada memória |
 |  **Privacidade** | Fotos privadas (só quem é da família vê), senhas com Argon2id e exclusão de conta com 30 dias para desistir (LGPD) |
 
@@ -101,16 +103,18 @@ No plano anual, a família paga 10 meses e leva 12.
 [![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS)
 [![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express_5-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com)
-[![MySQL](https://img.shields.io/badge/MySQL_8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com)
-[![Amazon S3](https://img.shields.io/badge/Amazon_S3-569A31?style=for-the-badge&logo=amazons3&logoColor=white)](https://aws.amazon.com/s3/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org)
+[![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
+[![Google Gemini](https://img.shields.io/badge/Google_Gemini-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev)
 [![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev)
 
 | Parte | O que usa |
 |---|---|
 | Front-end | React 18 + Vite, CSS puro |
 | Back-end | Node.js + Express 5, validação com Zod |
-| Banco | MySQL 8, criado e atualizado por migrações |
-| Fotos | Pasta local (desenvolvimento) ou bucket S3 (produção) |
+| Banco | PostgreSQL 16 (local ou Supabase), criado e atualizado por migrações |
+| Fotos | No próprio PostgreSQL (padrão), em pasta local ou em bucket S3 |
+| Inteligência artificial | Google Gemini, chamado só pelo servidor (em modo de teste) |
 | Testes | Vitest + Supertest |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
@@ -119,7 +123,7 @@ No plano anual, a família paga 10 meses e leva 12.
 
 ## Arquitetura
 
-O Memória Viva tem três partes, publicadas juntas no mesmo domínio. O navegador fala só com o proxy reverso: os arquivos do site saem direto do build do front-end, e tudo o que começa com `/api` vai para a API, que é a única parte que acessa o banco de dados e as fotos.
+O Memória Viva tem três partes, publicadas juntas no mesmo domínio. O navegador fala só com o proxy reverso: os arquivos do site saem direto do build do front-end, e tudo o que começa com `/api` vai para a API, que é a única parte que acessa o banco de dados, as fotos e o serviço de IA.
 
 ```mermaid
 flowchart LR
@@ -136,14 +140,17 @@ flowchart LR
     end
 
     subgraph DADOS["Dados"]
-        B[("MySQL 8<br/>memoria_viva")]
-        S[("Fotos<br/>pasta local ou bucket S3")]
+        B[("PostgreSQL 16<br/>memoria_viva")]
+        S[("Fotos<br/>no PostgreSQL, pasta local<br/>ou bucket S3")]
     end
+
+    G(["Google Gemini<br/>chat com IA"])
 
     P -- "/" --> D
     P -- "/api/*" --> A
     A -- "SQL" --> B
     A -- "gravar e entregar" --> S
+    A -- "HTTPS, só o servidor" --> G
     T -.-> B
     T -.-> S
 ```
@@ -154,13 +161,13 @@ flowchart LR
 
 ## Como rodar
 
-**Pré-requisitos:** Node.js 22.9 ou mais novo e MySQL 8.
+**Pré-requisitos:** Node.js 22.9 ou mais novo e PostgreSQL 16 ou mais novo.
 
 ```sh
 git clone https://github.com/memoria-viva-projeto/memoria-viva.git
 cd memoria-viva/memoria-viva
 
-npm install
+npm ci
 cp .env.example .env.local   # preencha DB_USUARIO e DB_SENHA
 npm run db:migrar            # cria o banco e aplica as migrações
 npm run api                  # API em http://localhost:3001
@@ -184,7 +191,7 @@ O projeto tem três partes: **front-end**, **back-end** e **banco de dados**. El
 |---|---|---|---|
 | **Front-end** | Site público e área logada, em React 18 + Vite | [`memoria-viva/src/`](memoria-viva/src) e [`memoria-viva/public/`](memoria-viva/public) | [README do front-end](memoria-viva/src/README.md) |
 | **Back-end** | API em Node.js + Express 5 | [`memoria-viva/server/`](memoria-viva/server) | [README do back-end](memoria-viva/server/README.md) |
-| **Banco de dados** | MySQL 8, criado e atualizado por migrações | [`memoria-viva/db/`](memoria-viva/db) | [README do banco de dados](memoria-viva/db/README.md) |
+| **Banco de dados** | PostgreSQL 16, criado e atualizado por migrações | [`memoria-viva/db/`](memoria-viva/db) | [README do banco de dados](memoria-viva/db/README.md) |
 
 ```
 memoria-viva/
