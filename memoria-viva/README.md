@@ -80,7 +80,10 @@ O front-end não usa variáveis de ambiente: nenhuma chave ou senha chega ao nav
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | vazio | Chaves do bucket (ou papel IAM do servidor) | Acesso ao bucket, no armazenamento S3 |
 | `GEMINI_API_KEY` | vazio | Chave do Google AI Studio | Chat com IA; sem chave, o chat fica desligado. Nunca vai para o navegador nem para o git |
 | `GEMINI_MODELO` | `gemini-3.5-flash-lite` | Um dos modelos de texto aceitos | Modelo usado no chat |
-| `IA_LIMITE_DIARIO` | `2` | De 1 a 30 | Mensagens por conta e por dia (UTC) |
+| `IA_LIMITE_DIARIO` | `2` | De 1 a 30 | Mensagens de IA por conta e por dia (UTC) |
+| `IA_DEMO` | `sim` | `sim` | Gemini também na conversa da demonstração da Maria, sem login |
+| `IA_DEMO_LIMITE_DIARIO` | `300` | De 1 a 5000 | Teto de mensagens de IA por dia na demonstração, somando todos os visitantes |
+| `LIMITE_TENTATIVAS` | `10` | `30` em eventos | Tentativas por endereço a cada 15 minutos em login, cadastro e convites; no login, só as que falham contam |
 
 Onde as fotos ficam (PostgreSQL, pasta local ou S3, bucket e região) não é variável de ambiente: é definido na tabela `configuracao` do banco, descrita no [README do banco de dados](db/README.md#configuração-do-armazenamento).
 
@@ -134,7 +137,7 @@ Como a Vercel repassa as chamadas `/api` para o Render, o navegador enxerga site
 ### 2. API (Render)
 
 1. No Render, **New → Blueprint** e escolha este repositório. O Render lê o `render.yaml` e cria o serviço `memoria-viva-api`.
-2. Preencha as variáveis pedidas: `DB_HOST`, `DB_USUARIO`, `DB_SENHA` e `DB_NOME` do Session pooler, `CORS_ORIGENS` com o endereço do site na Vercel e, se for usar o chat, `GEMINI_API_KEY`.
+2. Preencha as variáveis pedidas (os limites de IA e de tentativas já vêm ajustados para uso em evento): `DB_HOST`, `DB_USUARIO`, `DB_SENHA` e `DB_NOME` do Session pooler, `CORS_ORIGENS` com o endereço do site na Vercel e, se for usar o chat, `GEMINI_API_KEY`.
 3. Ao terminar o deploy, abra `https://<serviço>.onrender.com/api/saude`. A resposta deve ser `{"ok":true,"banco":"conectado"}`. Se a API não ligar, o log do Render mostra o motivo (em geral, um dado do banco errado).
 4. Se o Render der ao serviço um endereço diferente de `memoria-viva-api.onrender.com`, atualize o destino em [`vercel.json`](vercel.json).
 

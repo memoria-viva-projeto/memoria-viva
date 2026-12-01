@@ -16,9 +16,11 @@ export function rotasAuth(pool, config, { limiteTentativas = 10 } = {}) {
   const r = Router();
 
   // No máximo N tentativas de entrar/cadastrar a cada 15 minutos por endereço: impede testar senhas em massa.
+  // Só contam as que falham: várias pessoas no mesmo Wi-Fi (uma feira, uma escola) podem entrar e criar conta.
   const limite = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: limiteTentativas,
+    skipSuccessfulRequests: true,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     handler: (_req, _res, next) =>

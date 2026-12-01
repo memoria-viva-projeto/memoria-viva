@@ -176,7 +176,7 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 | `/conta/arvore` | Árvore da família |
 | `/conta/perfil` | Perfil da pessoa |
 | `/conta/planos` | Plano da conta, uso do espaço e troca de plano |
-| `/conta/conversar` | Chat com IA (Google Gemini, em modo de teste) |
+| `/conta/conversar` | Conversa com a IA. Na conta real, o chat do Gemini; na demonstração da Maria, a conversa sobre as memórias dela com o Gemini e, se ele não responder, com respostas programadas |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 

@@ -1,6 +1,8 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import Icone from "./Icone.jsx";
 import ChatGemini from "./ChatGemini.jsx";
+import { api } from "../../api.js";
+import { historicoDemoParaGemini } from "./geminiChat.js";
 import Divisoria from "./Divisoria.jsx";
 import Avatar from "./Avatar.jsx";
 import { BotaoOuvir, ComVoz } from "./voz.jsx";
@@ -10,10 +12,18 @@ import { Link, Navegar, ROTAS, conversarSobre } from "./rotas.jsx";
 import { CONTA, pessoa } from "../../dados/conta.js";
 import { menosMovimento } from "./efeitos.js";
 import { novoId } from "./guardados.js";
-import { SOBRE, abertura, atalhosPara, lerConversa, listarConversas, montarAcervo, responder, salvarConversa, situacao } from "./conversa.js";
+import { SOBRE, abertura, atalhosPara, contextoParaIA, lerConversa, listarConversas, montarAcervo, responder, salvarConversa, situacao } from "./conversa.js";
 
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const msgIA = (r) => ({ id: novoId("msg"), de: "ia", em: Date.now(), texto: r.texto, fontes: r.fontes || [], pessoas: r.pessoas || [] });
+const msgIA = (r) => ({ id: novoId("msg"), de: "ia", em: Date.now(), texto: r.texto, fontes: r.fontes || [], pessoas: r.pessoas || [], ...(r.origem ? { origem: r.origem } : {}) });
+// a resposta não pode prender a conversa: sem resposta do Gemini a tempo, entra a resposta programada
+const comPrazo = (promessa, ms) => Promise.race([promessa, new Promise((_, falhar) => setTimeout(() => falhar(new Error("prazo")), ms))]);
+// de onde veio cada resposta na demonstração com IA online
+const ORIGEM = {
+  gemini: "Respondido pelo Gemini",
+  "sem-autorizacao": "Resposta programada: marque a autorização acima para usar o Gemini",
+  falha: "Resposta programada: o Gemini não respondeu agora",
+};
 const temImagem = (m) => !!(m && (m.foto || m.arq));
 const norm = (t = "") => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -87,6 +97,7 @@ function Mensagem({ m, itens, seguida }) {
         <p className="sr">{ia ? "IA do Memória Viva:" : "Você:"}</p>
         {m.texto.split("\n\n").map((p, i) => <p key={i}>{p}</p>)}
         {ia && <Fontes ids={m.fontes || []} pessoas={m.pessoas || []} itens={itens} />}
+        {ia && ORIGEM[m.origem] && <p className="cz-origem">{ORIGEM[m.origem]}</p>}
       </div>
       {ia && <BotaoOuvir texto={m.texto} className="cz-ouvir" />}
     </li>
@@ -202,7 +213,8 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
   const [geminiPensando, setGeminiPensando] = useState(false);
   const [geminiSessao, setGeminiSessao] = useState(0);
   const [autorizoGemini, setAutorizoGemini] = useState(false);
-  const online = apiAtiva && modoGemini;
+  const online = apiAtiva && modoGemini; // conta real: o chat do Gemini com o acervo e a cota da conta
+  const geminiDemo = !apiAtiva && modoGemini; // demonstração da Maria: esta mesma conversa, respondida pelo Gemini
   const [confirmarNova, setConfirmarNova] = useState(false);
   const [semGuardar, setSemGuardar] = useState(false);
   const [janela, setJanela] = useState(null); // "trocar" | "buscar" | "continuar" | "mais"
@@ -222,12 +234,28 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
     return { id: novoId("cv"), chave, mensagens: [msgIA(a)], rascunho: "", pergunta: pergunta ? n : null, avisou: false, ...a.estado };
   };
 
+  // Demonstração com IA online: tenta o Gemini com as memórias da Maria; se não der, a resposta programada.
+  const responderComIA = async (c) => {
+    if (!geminiDemo) return responder({ conversa: c, sobre: mem, itens });
+    if (autorizoGemini) {
+      try {
+        const mensagens = historicoDemoParaGemini(c.mensagens);
+        if (mensagens.length) {
+          const corpo = { mensagens, contexto: contextoParaIA(mem, itens), autorizoEnvio: true };
+          const dados = await comPrazo(api("/ia/demo/chat", { corpo }), 30000);
+          if (dados?.resposta) return { texto: dados.resposta, fontes: mem ? [mem.id] : [], origem: "gemini" };
+        }
+      } catch { /* sem servidor, sem chave, limite ou demora: segue a resposta programada */ }
+    }
+    return { ...(await responder({ conversa: c, sobre: mem, itens })), origem: autorizoGemini ? "falha" : "sem-autorizacao" };
+  };
+
   const responderAgora = async (c) => {
     const vez = `${c.id}:${c.mensagens.length}`;
     if (pedido.current === vez) return;
     pedido.current = vez;
     setPensando(true);
-    const [r] = await Promise.all([responder({ conversa: c, sobre: mem, itens }), pausa(menosMovimento() ? 250 : 800)]);
+    const [r] = await Promise.all([responderComIA(c), pausa(menosMovimento() ? 250 : 800)]);
     if (!vivo.current) return; // saiu da tela: a resposta é refeita quando voltar
     // só entra na mesma conversa (não numa "Nova conversa" começada enquanto esperava)
     if (atualId.current !== c.id) return;
@@ -403,9 +431,17 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
 
         <div className="cz-gemini-modos" role="group" aria-label="Modo de conversa">
           <button type="button" aria-pressed={!online} disabled={pensando || geminiPensando} onClick={() => trocarModo(false)}>Demonstração</button>
-          <button type="button" aria-pressed={online} disabled={!apiAtiva || pensando || geminiPensando} onClick={() => trocarModo(true)}>IA online (Gemini)</button>
-          {!apiAtiva && <span>Entre em uma conta real para utilizar a IA online.</span>}
+          <button type="button" aria-pressed={online || geminiDemo} disabled={pensando || geminiPensando} onClick={() => trocarModo(true)}>IA online (Gemini)</button>
         </div>
+        {geminiDemo && (
+          <div className="cz-gemini-info">
+            <label className="cz-gemini-consentimento">
+              <input type="checkbox" checked={autorizoGemini} disabled={pensando} onChange={(e) => setAutorizoGemini(e.target.checked)} />
+              <span>Autorizo enviar os textos desta conversa e as memórias fictícias da Maria à Google. No teste gratuito, as mensagens podem ser usadas para melhorar produtos. Vou usar apenas dados fictícios. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Termos da Gemini API</a>.</span>
+            </label>
+            <p className="cz-gemini-nota">Se o Gemini não responder, a conversa continua com as respostas programadas da demonstração.</p>
+          </div>
+        )}
         {online ? <ChatGemini key={`${chave}:${geminiSessao}`} confirmarNova={confirmarNova} autorizo={autorizoGemini} setAutorizo={setAutorizoGemini}
           onPensando={setGeminiPensando} onConfirmarNova={() => { setConfirmarNova(false); setGeminiSessao(n => n + 1); }}
           onCancelarNova={() => setConfirmarNova(false)} /> : <>

@@ -40,5 +40,14 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # mensagens de IA por conta e por dia (máximo 30); alto para a feira
       - key: IA_LIMITE_DIARIO
-        value: "2"
+        value: "30"
+      # Gemini também na demonstração da Maria (sem login), com teto diário para o site todo
+      - key: IA_DEMO
+        value: sim
+      - key: IA_DEMO_LIMITE_DIARIO
+        value: "300"
+      # tentativas por endereço a cada 15 min (no login, só as que falham contam)
+      - key: LIMITE_TENTATIVAS
+        value: "30"

@@ -31,6 +31,11 @@ const Esquema = z.object({
   GEMINI_API_KEY: z.string().trim().optional(),
   GEMINI_MODELO: z.enum(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]).default("gemini-3.5-flash-lite"),
   IA_LIMITE_DIARIO: z.coerce.number().int().min(1).max(30).default(2),
+  // Gemini também na demonstração da Maria (sem login), com um teto de mensagens por dia para o site todo.
+  IA_DEMO: z.enum(["sim", "nao"]).default("sim"),
+  IA_DEMO_LIMITE_DIARIO: z.coerce.number().int().min(1).max(5000).default(300),
+  // Tentativas de login/cadastro/convite por endereço a cada 15 minutos. Só as que falham contam no login.
+  LIMITE_TENTATIVAS: z.coerce.number().int().min(1).max(1000).default(10),
 });
 
 /** Lê e valida a configuração. Em teste, o banco usado é sempre o DB_NOME_TESTE. */
@@ -57,7 +62,11 @@ export function lerConfig(env = process.env) {
     },
     bancoTeste: c.DB_NOME_TESTE,
     sessaoDias: c.SESSAO_DIAS,
-    gemini: { chave: c.GEMINI_API_KEY || "", modelo: c.GEMINI_MODELO, limiteDiario: c.IA_LIMITE_DIARIO },
+    gemini: {
+      chave: c.GEMINI_API_KEY || "", modelo: c.GEMINI_MODELO, limiteDiario: c.IA_LIMITE_DIARIO,
+      demo: { ativo: c.IA_DEMO === "sim", limiteDiario: c.IA_DEMO_LIMITE_DIARIO },
+    },
+    limiteTentativas: c.LIMITE_TENTATIVAS,
     corsOrigens: c.CORS_ORIGENS.split(",").map((o) => o.trim()).filter(Boolean),
     arquivosPasta: c.NODE_ENV === "test"
       ? join(tmpdir(), `memoria-viva-teste-arquivos-${process.pid}`) // nunca usa a pasta real
