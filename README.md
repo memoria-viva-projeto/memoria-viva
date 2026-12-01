@@ -142,15 +142,25 @@ Variáveis de ambiente, banco de dados, API, testes e publicação em produção
 
 ## Estrutura do repositório
 
+O projeto tem três partes: **front-end**, **back-end** e **banco de dados**. Elas ficam num único repositório (monorepo) porque são publicadas juntas, no mesmo domínio, e compartilham as mesmas dependências e scripts (`memoria-viva/package.json`). Cada parte tem sua própria pasta e sua própria documentação:
+
+| Parte | O que é | Onde fica | Documentação |
+|---|---|---|---|
+| **Front-end** | Site público e área logada, em React 18 + Vite | [`memoria-viva/src/`](memoria-viva/src) e [`memoria-viva/public/`](memoria-viva/public) | [README do front-end](memoria-viva/src/README.md) |
+| **Back-end** | API em Node.js + Express 5 | [`memoria-viva/server/`](memoria-viva/server) | [README do back-end](memoria-viva/server/README.md) |
+| **Banco de dados** | MySQL 8, criado e atualizado por migrações | [`memoria-viva/db/`](memoria-viva/db) | [README do banco de dados](memoria-viva/db/README.md) |
+
 ```
 memoria-viva/
-  src/            front-end (landing e área logada)
-  public/         imagens, logo e favicons
-  server/         API em Node + Express
-  db/             migrações e esquema do banco
-  design/         kit da marca
-  apresentacao/   materiais do pitch
+  src/            front-end: código da aplicação (landing e área logada)
+  public/         front-end: imagens, logo e favicons
+  server/         back-end: API em Node.js + Express
+  db/             banco de dados: migrações, esquema e dicionário de dados
+  design/         kit completo da marca (não vai para o site)
+  package.json    dependências e scripts das três partes
 ```
+
+Variáveis de ambiente, produção e pendências conhecidas estão no [README técnico](memoria-viva/README.md).
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 

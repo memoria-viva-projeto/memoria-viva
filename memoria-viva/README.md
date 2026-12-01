@@ -206,7 +206,7 @@ Detalhes:
 
 Caminho de uma requisição: `rotas/` (endereço) → `validacao/` (zod) → `servicos/` (regras e acesso) →
 `dados/` (SQL, sempre com `?`) → MySQL. A lista completa de endereços, regras de acesso e decisões está em
-[server/README.md](server/README.md). Resumo:
+[server/GUIA-DO-GRUPO.md](server/GUIA-DO-GRUPO.md). Resumo:
 
 | Grupo | Endereços |
 |---|---|
