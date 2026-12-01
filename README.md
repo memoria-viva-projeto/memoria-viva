@@ -148,12 +148,6 @@ flowchart LR
     T -.-> S
 ```
 
-| Camada | Responsabilidade | Documentação |
-|---|---|---|
-| Front-end | Interface da landing e da área logada; chama a API sempre em `/api` | [README do front-end](memoria-viva/src/README.md) |
-| Back-end | Regras de negócio, acesso, sessão e envio de fotos | [README do back-end](memoria-viva/server/README.md) |
-| Banco de dados | Contas, famílias, memórias e planos, versionados por migrações | [README do banco de dados](memoria-viva/db/README.md) |
-
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
 ---

@@ -35,16 +35,7 @@ API do Memória Viva: contas, famílias, memórias, fotos e planos.
 
 ## Visão geral
 
-A API é um único processo Node.js com Express 5, que atende em `/api` na porta 3001. Ela é a única parte do sistema que fala com o banco de dados e com o armazenamento das fotos: o front-end só conversa com a API.
-
-```mermaid
-flowchart LR
-    N["Navegador"] -- "HTTPS" --> P["Proxy reverso<br/>nginx"]
-    P -- "/" --> F["Front-end<br/>dist/"]
-    P -- "/api/*" --> A["API<br/>Node.js + Express 5<br/>porta 3001"]
-    A -- "SQL" --> B[("MySQL 8")]
-    A -- "gravar e entregar" --> S[("Fotos<br/>pasta local ou S3")]
-```
+A API é um único processo Node.js com Express 5, que atende em `/api` na porta 3001. Ela é a única parte do sistema que fala com o banco de dados e com o armazenamento das fotos: o front-end só conversa com a API. O lugar dela no sistema está no [diagrama de arquitetura](../../README.md#arquitetura) do README principal.
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
