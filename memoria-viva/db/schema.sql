@@ -1,5 +1,5 @@
--- Memória Viva · PostgreSQL 16+ · estado consolidado após 000–012.
--- Base gerada do catálogo de um banco de teste migrado, atualizada com as migrações 010–012. Sem dados pessoais.
+-- Memória Viva · PostgreSQL 16+ · estado consolidado após 000–015.
+-- Base gerada do catálogo de um banco de teste migrado, atualizada com as migrações 010–015. Sem dados pessoais.
 -- Importação alternativa para um banco PostgreSQL VAZIO. Preferência: npm run db:migrar.
 -- Não execute sobre um banco em uso. Não execute as migrações manualmente depois deste arquivo.
 BEGIN;
