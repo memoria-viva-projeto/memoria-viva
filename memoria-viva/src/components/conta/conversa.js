@@ -223,21 +223,32 @@ export async function responder({ conversa, sobre, itens }) {
 }
 
 /**
- * O que a IA online pode saber na demonstração: a memória da conversa (se houver) e um resumo das outras.
- * Só dados do acervo fictício da Maria; nada de fotos. Cabe no limite do servidor (2500 caracteres).
+ * O que a IA online pode saber na demonstração: um resumo do acervo (quantidades e o que espera confirmação),
+ * a memória da conversa (se houver) e as outras memórias. Só dados do acervo fictício da Maria; nada de fotos.
  */
-export function contextoParaIA(sobre, itens, limite = 2400) {
-  const linha = (m) => [
-    `"${m.titulo}"`,
+export function contextoParaIA(sobre, itens, limite = 5800) {
+  const quem = (m) => (m.enviadaPor ? `enviada por ${pessoa(m.enviadaPor).nome}` : "guardada pela própria pessoa");
+  const linha = (m, tamHistoria) => [
+    `"${m.titulo}" (${m.tipo === "album" ? "álbum" : "foto"})`,
     m.quando && `quando: ${m.quando}`,
     m.lugar && `onde: ${m.lugar}`,
     m.pessoas?.length && `quem aparece: ${nomes(m.pessoas)}`,
-    m.historia && `história: ${m.historia.replace(/\s+/g, " ").slice(0, 280)}`,
+    m.status === "aguardando" ? `ESPERANDO A CONFIRMAÇÃO da pessoa (${quem(m)})` : `confirmada (${quem(m)})`,
+    m.historia && `história: ${m.historia.replace(/\s+/g, " ").slice(0, tamHistoria)}`,
   ].filter(Boolean).join("; ");
-  const partes = [];
-  if (sobre) partes.push(`Memória desta conversa: ${linha(sobre)}.`);
-  const outras = itens.filter((m) => m.id !== sobre?.id).slice(0, 14);
-  if (outras.length) partes.push(`Outras memórias do acervo:\n${outras.map((m) => `- ${linha(m)}`).join("\n")}`);
+  const fotos = itens.filter((m) => m.tipo !== "album").length;
+  const albuns = itens.filter((m) => m.tipo === "album").length;
+  const esperando = itens.filter((m) => m.status === "aguardando");
+  const partes = [
+    `RESUMO DO ACERVO: ${itens.length} memórias guardadas (${fotos} ${fotos === 1 ? "foto" : "fotos"} e ${albuns} ${albuns === 1 ? "álbum" : "álbuns"}). ` +
+      (esperando.length
+        ? `Esperando a confirmação da pessoa: ${esperando.map((m) => `"${m.titulo}" (${quem(m)})`).join(", ")}.`
+        : "Nenhuma memória esperando confirmação."),
+  ];
+  if (sobre) partes.push(`MEMÓRIA DESTA CONVERSA: ${linha(sobre, 600)}.`);
+  const outras = itens.filter((m) => m.id !== sobre?.id);
+  if (outras.length) partes.push(`TODAS AS OUTRAS MEMÓRIAS:
+${outras.map((m) => `- ${linha(m, 160)}`).join("\n")}`);
   return partes.join("\n").slice(0, limite);
 }
 
