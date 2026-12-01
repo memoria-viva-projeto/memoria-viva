@@ -185,7 +185,7 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 ## Comunicação com a API
 
 - Toda chamada passa por [`api.js`](api.js), sempre no caminho relativo `/api/...`.
-- A sessão fica num cookie `HttpOnly` criado pela API. Por isso **front-end e API precisam estar no mesmo domínio**: em desenvolvimento, o proxy do Vite cuida disso; em produção, o proxy reverso (nginx).
+- A sessão fica num cookie `HttpOnly` criado pela API. Por isso **front-end e API precisam estar no mesmo domínio**: em desenvolvimento, o proxy do Vite cuida disso; em produção, a Vercel repassa `/api` para a API no Render.
 - O front-end não usa variáveis de ambiente: nada de chave ou senha vai para o navegador.
 - Os erros da API chegam sempre no formato `{ "erro": { "codigo", "mensagem", "campos"? } }`, com uma mensagem pronta para mostrar à pessoa.
 
@@ -211,7 +211,7 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 npm run build      # gera dist/ com arquivos estáticos
 ```
 
-O `dist/` é servido pelo mesmo proxy reverso que encaminha `/api` para a API, com `try_files $uri /index.html` para as rotas do navegador funcionarem ao abrir um endereço direto. A publicação completa está no [guia de instalação e produção](../README.md#produção).
+O `dist/` é publicado na Vercel. O [`vercel.json`](../vercel.json) repassa `/api` para a API e manda os outros endereços para o `index.html`, para as rotas do navegador funcionarem ao abrir um endereço direto. A publicação completa está no [guia de instalação e produção](../README.md#produção).
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 

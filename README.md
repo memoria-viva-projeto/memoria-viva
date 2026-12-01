@@ -106,6 +106,8 @@ No plano anual, a família paga 10 meses e leva 12.
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev)
+[![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com)
+[![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://render.com)
 [![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev)
 
 | Parte | O que usa |
@@ -115,6 +117,7 @@ No plano anual, a família paga 10 meses e leva 12.
 | Banco | PostgreSQL 16 (local ou Supabase), criado e atualizado por migrações |
 | Fotos | No próprio PostgreSQL (padrão), em pasta local ou em bucket S3 |
 | Inteligência artificial | Google Gemini, chamado só pelo servidor (em modo de teste) |
+| Hospedagem | Site na Vercel, API no Render e banco no Supabase |
 | Testes | Vitest + Supertest |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
@@ -123,36 +126,34 @@ No plano anual, a família paga 10 meses e leva 12.
 
 ## Arquitetura
 
-O Memória Viva tem três partes, publicadas juntas no mesmo domínio. O navegador fala só com o proxy reverso: os arquivos do site saem direto do build do front-end, e tudo o que começa com `/api` vai para a API, que é a única parte que acessa o banco de dados, as fotos e o serviço de IA.
+O Memória Viva tem três partes, publicadas em três serviços. O navegador fala só com o site na Vercel, que repassa tudo o que começa com `/api` para a API no Render. A API é a única parte que acessa o banco de dados e as fotos (no Supabase) e o serviço de IA.
 
 ```mermaid
 flowchart LR
     U(["Pessoa da família"]) --> N["Navegador"]
-    N -- "HTTPS" --> P["Proxy reverso<br/>nginx"]
+    N -- "HTTPS" --> V
 
-    subgraph FRONT["Front-end"]
-        D["Site estático<br/>React 18 + Vite<br/>dist/"]
+    subgraph FRONT["Front-end · Vercel"]
+        V["Site estático<br/>React 18 + Vite"]
     end
 
-    subgraph BACK["Back-end"]
-        A["API REST<br/>Node.js + Express 5<br/>porta 3001"]
+    subgraph BACK["Back-end · Render"]
+        A["API REST<br/>Node.js + Express 5"]
         T["Tarefas automáticas<br/>sessões e contas vencidas"]
     end
 
-    subgraph DADOS["Dados"]
-        B[("PostgreSQL 16<br/>memoria_viva")]
-        S[("Fotos<br/>no PostgreSQL, pasta local<br/>ou bucket S3")]
+    subgraph DADOS["Dados · Supabase"]
+        B[("PostgreSQL 16<br/>memórias e contas")]
+        S[("Fotos<br/>no próprio PostgreSQL")]
     end
 
     G(["Google Gemini<br/>chat com IA"])
 
-    P -- "/" --> D
-    P -- "/api/*" --> A
-    A -- "SQL" --> B
+    V -- "/api/* repassado" --> A
+    A -- "SQL com TLS" --> B
     A -- "gravar e entregar" --> S
     A -- "HTTPS, só o servidor" --> G
     T -.-> B
-    T -.-> S
 ```
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>

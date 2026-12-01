@@ -9,6 +9,9 @@ import { z } from "zod";
 const Esquema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   API_PORTA: z.coerce.number().int().positive().default(3001),
+  // Quantos proxies ficam na frente da API (ex.: Vercel + Render = 2). Sem isso, atrás de proxy a API vê todos
+  // com o mesmo IP e o limite de tentativas de login vale para o site inteiro. 0 = acesso direto (desenvolvimento).
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 
   DB_HOST: z.string().default("localhost"),
   DB_PORTA: z.coerce.number().int().positive().default(5432),
@@ -42,6 +45,7 @@ export function lerConfig(env = process.env) {
   return {
     ambiente: c.NODE_ENV,
     porta: c.API_PORTA,
+    confiarProxy: c.TRUST_PROXY,
     banco: {
       host: c.DB_HOST,
       port: c.DB_PORTA,

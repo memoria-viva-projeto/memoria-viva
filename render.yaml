@@ -1,0 +1,44 @@
+# Render: API do Memória Viva (Node.js + Express), ligada ao banco do Supabase.
+# O site (front-end) fica na Vercel, que repassa as chamadas /api para este serviço (memoria-viva/vercel.json).
+# Os valores marcados com "sync: false" são secretos ou dependem do projeto: o Render pede que sejam
+# preenchidos no painel na primeira vez, e eles nunca vão para o git.
+services:
+  - type: web
+    name: memoria-viva-api
+    runtime: node
+    plan: free
+    rootDir: memoria-viva
+    branch: main
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORTA
+        value: "10000"
+      # Vercel + Render na frente da API: 2 proxies (o IP real da pessoa chega no X-Forwarded-For)
+      - key: TRUST_PROXY
+        value: "2"
+      # Supabase: use o endereço do "Session pooler" (o Render não acessa o endereço direto, que é só IPv6)
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORTA
+        value: "5432"
+      - key: DB_USUARIO
+        sync: false
+      - key: DB_SENHA
+        sync: false
+      - key: DB_NOME
+        sync: false
+      - key: DB_SSL
+        value: sim
+      - key: DB_SSL_CA
+        value: server/certificados/supabase-root-2021-ca.crt
+      # endereço do site na Vercel (ex.: https://memoria-viva.vercel.app)
+      - key: CORS_ORIGENS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: IA_LIMITE_DIARIO
+        value: "2"

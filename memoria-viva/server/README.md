@@ -91,6 +91,7 @@ Para conferir se está no ar: `GET http://localhost:3001/api/saude` responde `{"
 | Comando | O que faz |
 |---|---|
 | `npm run api` | API em modo desenvolvimento, reiniciando ao salvar um arquivo |
+| `npm start` | Liga a API em produção (é o comando que o Render usa) |
 | `npm test` | Testes automatizados (os que precisam de banco são pulados se não houver PostgreSQL) |
 | `npm run test:banco` | Todos os testes, exigindo um PostgreSQL disponível |
 | `npm run db:apagar-vencidas` | Apaga já as contas cujo prazo de exclusão de 30 dias terminou |
