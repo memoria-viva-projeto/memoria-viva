@@ -46,7 +46,8 @@ export default function Entrar() {
   // a demonstração é sem login: se alguém estava logado neste navegador, sai antes, para as contas não se misturarem
   const abrirMaria = () => {
     // escolher a Maria é escolher a demonstração: ela abre mesmo se o servidor não responder
-    api("/auth/sair", { metodo: "POST" }).catch(() => {}).finally(() => { marcarLogin(false); window.location.href = "/conta"; });
+    const abrir = () => { marcarLogin(false); window.location.href = "/conta"; };
+    api("/auth/sair", { metodo: "POST", prazo: 2000 }).catch(() => {}).finally(abrir);
   };
 
   const entrar = async (e) => {

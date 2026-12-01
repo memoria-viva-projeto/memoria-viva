@@ -71,7 +71,8 @@ export default function Conta() {
   useEffect(() => {
     let vale = true;
     setIndisponivel(false);
-    api("/auth/sessao")
+    // quem nunca entrou com login neste navegador não espera a API acordar: sem resposta logo, abre a Maria
+    api("/auth/sessao", { prazo: teveLogin() ? 60000 : 8000 })
       .then(async ({ usuario, familias }) => {
         if (!vale) return;
         marcarLogin(true);
