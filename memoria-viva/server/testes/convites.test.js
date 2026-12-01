@@ -72,6 +72,14 @@ describe.skipIf(!inject("temBanco"))("convite da família (com banco)", () => {
       ]) expect(r.status).toBe(404);
     });
 
+    it("o endpoint do próprio convite resolve o acervo pela sessão", async () => {
+      const v = await como(helena).get("/api/convites/meu");
+      expect(v.status).toBe(200);
+      expect(v.body.plano).toBe("Família");
+      const fora = await request(app).get("/api/convites/meu");
+      expect(fora.status).toBe(401);
+    });
+
     it("desligar: o código para de valer", async () => {
       const { body } = await gerar(helena);
       expect((await como(helena).delete(`/api/familias/${helena.idFamilia}/convite`)).status).toBe(204);
@@ -86,7 +94,7 @@ describe.skipIf(!inject("temBanco"))("convite da família (com banco)", () => {
     beforeAll(async () => {
       codigo = (await gerar(helena)).body.codigo;
       const j = (b) => como(helena).post(`/api/familias/${helena.idFamilia}/memorias`).send(b);
-      idMemoria = (await j({ tipo: "foto", titulo: "Bolo de fubá" })).body.id;
+      idMemoria = (await j({ tipo: "foto", titulo: "Bolo de fubá", visibilidade: "familia" })).body.id;
       idRascunho = (await j({ tipo: "foto", titulo: "Ainda escrevendo", status: "rascunho" })).body.id;
     });
 
@@ -123,6 +131,24 @@ describe.skipIf(!inject("temBanco"))("convite da família (com banco)", () => {
       expect((await como(helena).get(`/api/familias/${helena.idFamilia}/arvore`)).body.pessoas.find((p) => p.voce).papel).toBe("dona");
     });
 
+    it("privadas não aparecem na lista, linha ou acesso por ID; edição pode compartilhar e revogar", async () => {
+      const criada = await como(helena).post(`/api/familias/${helena.idFamilia}/memorias`).send({ tipo: "foto", titulo: "Privada por padrão" });
+      expect(criada.status).toBe(201);
+      expect(criada.body.visibilidade).toBe("so_eu");
+      const id = criada.body.id;
+      const ver = () => como(clara).get(`/api/memorias/${id}`);
+      expect((await ver()).status).toBe(404);
+      const lista = await como(clara).get(`/api/familias/${helena.idFamilia}/memorias`);
+      expect(lista.body.memorias.map(m => m.id)).not.toContain(id);
+      const linha = await como(clara).get(`/api/familias/${helena.idFamilia}/linha`);
+      expect(linha.body.memorias.map(m => m.id)).not.toContain(id);
+      const editar = (visibilidade) => como(helena).put(`/api/memorias/${id}`).send({tipo: "foto", titulo:"Privada por padrão", visibilidade});
+      expect((await editar("familia")).status).toBe(200);
+      expect((await ver()).status).toBe(200);
+      expect((await editar("so_eu")).status).toBe(200);
+      expect((await ver()).status).toBe(404);
+    });
+
     it("o membro muda só o próprio perfil; não guarda, não muda e não apaga memórias nem a árvore", async () => {
       const proprio = await como(clara).patch(`/api/pessoas/${clara.naHelena}`).send({ cidadeAtual: "Recife" });
       expect(proprio.status).toBe(200);
@@ -146,7 +172,8 @@ describe.skipIf(!inject("temBanco"))("convite da família (com banco)", () => {
     });
 
     it("cadastro com código: cria a conta, o acervo dela e entra na família", async () => {
-      const d = await cadastrar("Davi Souza", { codigo });
+      const d = await cadastrar("Davi Souza", { codigo, idPlano: 5, ciclo: "mensal" });
+      expect(d.r.body.usuario.plano.nome).toBe("Grátis");
       expect(d.r.status).toBe(201);
       expect(d.familias.map((f) => [f.nome, f.papel])).toEqual([["Família de Davi Souza", "dona"], ["Família de Helena", "familiar"]]);
     });
@@ -177,6 +204,16 @@ describe.skipIf(!inject("temBanco"))("convite da família (com banco)", () => {
       expect((await como(clara).patch(`/api/pessoas/${clara.naHelena}`).send({ bio: "x" })).status).toBe(404);
       expect((await como(clara).get("/api/auth/sessao")).body.familias.map((f) => f.papel)).toEqual(["dona"]);
       expect((await entrar(beto, codigo)).status).toBe(201); // o lugar dela ficou livre
+    });
+
+    it("membro pode sair voluntariamente, manter o acervo e entrar novamente", async () => {
+      expect((await como(helena).post(`/api/familias/${helena.idFamilia}/sair`)).status).toBe(409);
+      expect((await como(beto).post(`/api/familias/${helena.idFamilia}/sair`)).status).toBe(204);
+      expect((await como(beto).get(`/api/memorias/${idMemoria}`)).status).toBe(404);
+      expect((await como(beto).get("/api/auth/sessao")).body.familias.map(f => f.papel)).toEqual(["dona"]);
+      expect((await como(beto).get(`/api/familias/${beto.idFamilia}/memorias`)).status).toBe(200);
+      expect((await como(helena).get("/api/convites/meu")).body.membros).toBe(4);
+      expect((await entrar(beto, codigo)).status).toBe(201);
     });
   });
 

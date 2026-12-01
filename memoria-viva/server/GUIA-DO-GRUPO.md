@@ -1,17 +1,17 @@
 # Backend do Memória Viva · guia do grupo
 
-Node + Express + MySQL 8. Este guia explica como o servidor funciona e como cada pessoa do grupo
+Node + Express + PostgreSQL 16+. Este guia explica como o servidor funciona e como cada pessoa do grupo
 pode trabalhar nele sem quebrar o que já existe.
 
 ## Como rodar (PowerShell, na pasta `memoria-viva`)
 
 ```
-npm install          # uma vez
-npm run db:local     # deixa aberto: MySQL do projeto na DB_PORTA do .env.local (padrão 3307)
+npm ci               # instala as versões do lockfile
+npm run db:local     # verifica PostgreSQL local já instalado e iniciado
 npm run db:migrar    # em outro terminal: cria/atualiza as tabelas
 npm run api          # servidor na porta 3001
 npm run dev          # o site; /api é repassado para o servidor
-npm test             # testes (usa o banco memoria_viva_teste, nunca o de verdade)
+npm test             # testes (cria um banco descartável único por rodada)
 npm run db:plano -- email@exemplo.com "Família"   # SÓ para desenvolver/apresentar: troca o plano de uma conta
 npm run db:apagar-vencidas  # apaga já as contas cujo prazo de 30 dias acabou (o servidor faz sozinho a cada hora)
 ```
@@ -24,7 +24,7 @@ Copie `.env.example` para `.env.local` e ajuste. **Nunca suba o `.env.local` par
 ## O caminho de uma requisição
 
 ```
-navegador ──► rotas/ ──► validacao/ ──► servicos/ ──► dados/ ──► MySQL
+navegador ──► rotas/ ──► validacao/ ──► servicos/ ──► dados/ ──► PostgreSQL
               (endereço)  (o dado é válido?)  (regra: pode?)  (SQL)
 ```
 
@@ -32,7 +32,7 @@ Exemplo, guardar uma memória:
 1. `rotas/memorias.js` recebe `POST /api/familias/7/memorias` e exige login (`exigirLogin`).
 2. `validacao/memorias.js` confere o corpo com zod. Dado ruim → 400 `DADOS_INVALIDOS` com os campos.
 3. `servicos/memorias.js` verifica se a conta é a dona da família 7 e grava tudo numa transação.
-4. `dados/memorias.js` tem o SQL, sempre com `?` (nunca junte texto do usuário no SQL).
+4. `dados/memorias.js` tem o SQL parametrizado com `?` (o adaptador converte para `$1`, `$2`) (nunca junte texto do usuário no SQL).
 
 ## O papel de cada pasta
 
@@ -41,7 +41,7 @@ Exemplo, guardar uma memória:
 | `app.js` | Monta o servidor: CORS, JSON, cookie, sessão, rotas, erros. |
 | `index.js` | Abre a porta. |
 | `config.js` | Lê o `.env.local` e confere se está tudo certo. |
-| `db.js` | Conexões com o MySQL (sempre em UTC) e `emTransacao`. |
+| `db.js` | Conexões com o PostgreSQL (UTC, TLS opcional verificado) e `emTransacao`. |
 | `erros.js` | `ErroApi` e o formato único de erro: `{ erro: { codigo, mensagem, campos? } }`. |
 | `middleware/sessao.js` | Lê o cookie `mv_sessao`, descobre quem está logado, `exigirLogin`. |
 | `rotas/` | Os endereços da API. Finas: só chamam validação e serviço. |
@@ -62,7 +62,7 @@ Exemplo, guardar uma memória:
      só **vê** as memórias e a árvore, não vê os rascunhos e muda só a própria pessoa (o perfil dele).
    Quem não pode recebe **404**, igual a algo que não existe, para ninguém descobrir o que existe tentando números.
 4. **Migrações:** nunca edite um arquivo de `db/migracoes/` que já foi aplicado (o `000_base.sql` nunca).
-   Para mudar o banco, crie o próximo número (`002_...sql`) e rode `npm run db:migrar`.
+   Para mudar o banco, crie o próximo número (`013_...sql`) e rode `npm run db:migrar`.
    Atualize também `db/schema.sql` e `db/banco-memoria-viva.csv`. Nada de `DROP` ou `TRUNCATE`
    (a `005_reducao_escopo.sql` e a `006_sem_audio.sql` foram a exceção, combinadas com o grupo depois da mentoria).
 
@@ -98,6 +98,8 @@ Exemplo, guardar uma memória:
 | `POST /api/familias/:id/convite` | Gera ou troca o código (o antigo para de valer na hora). Só a dona; o plano precisa permitir mais de 1 membro. |
 | `DELETE /api/familias/:id/convite` | Desliga os convites. Quem já entrou continua. Só a dona. |
 | `POST /api/convites/conferir` | `{ codigo }` → de qual família é (sem login; para o cadastro). Limite de tentativas. |
+| `GET/POST/DELETE /api/convites/meu` | Consulta, gera ou desliga o código do próprio acervo, resolvido pela sessão. |
+| `POST /api/familias/:id/sair` | Membro encerra o vínculo, perde acesso e libera a vaga. Não apaga seu acervo pessoal. |
 | `POST /api/convites/entrar` | `{ codigo }` → a conta entra na família como membro. Limite de tentativas. |
 | `POST /api/familias/:id/arquivos?tipo=foto` | Envia UM arquivo (o corpo é o próprio arquivo). Só a dona. `tipo`: foto; opcionais `largura`, `altura`, `nome`. |
 | `PUT /api/arquivos/:id/miniatura` | Corpo = JPEG pequeno (a tela gera). Só a dona. |
@@ -139,7 +141,7 @@ A data da memória, de cada foto e o nascimento/falecimento da pessoa ficam em c
 - **Limites:** foto 20 MB, miniatura 2 MB por arquivo; e o total do acervo não passa
   do espaço do plano da dona (`plano.armazenamento_gb`, só lido). Respostas: 413 `ARQUIVO_GRANDE`,
   415 `TIPO_NAO_ACEITO`, 400 `ARQUIVO_VAZIO`/`ENVIO_INCOMPLETO`, 507 `ESPACO_CHEIO`.
-- **Quem vê um arquivo:** a dona do acervo; e quem pode ver alguma memória que usa ele (membro: só as confirmadas).
+- **Quem vê um arquivo:** a dona do acervo; e quem pode ver alguma memória que usa ele (membro: só as confirmadas e compartilhadas).
   Saber o número não basta (404). Usar numa memória um arquivo de outro acervo: 400.
 - **Cache:** a resposta vai com `Cache-Control: private, no-cache` (o navegador confere com o servidor antes de
   reusar). Quem perde o acesso deixa de ver na próxima vez que a tela pedir. **Limite real:** uma foto que já estava

@@ -15,7 +15,7 @@ describe.skipIf(!inject("temBanco"))("linha da vida (com banco)", () => {
   const como = (quem) => comCookie(app, quem.token);
   const linha = (quem, q = "", idFamilia = helena.idFamilia) => como(quem).get(`/api/familias/${idFamilia}/linha${q ? `?${q}` : ""}`);
   const guardar = async (nome, corpo) => {
-    const r = await como(helena).post(`/api/familias/${helena.idFamilia}/memorias`).send({ tipo: "foto", titulo: nome, ...corpo });
+    const r = await como(helena).post(`/api/familias/${helena.idFamilia}/memorias`).send({ tipo: "foto", titulo: nome, visibilidade: "familia", ...corpo });
     expect(r.status).toBe(201);
     ids[nome] = r.body.id;
   };
@@ -23,11 +23,17 @@ describe.skipIf(!inject("temBanco"))("linha da vida (com banco)", () => {
   async function todas(quem, q, limite) {
     const vistos = [];
     let depois = null;
+    const cursores = new Set();
     do {
       const r = await linha(quem, [q, `limite=${limite}`, depois && `depois=${depois}`].filter(Boolean).join("&"));
       expect(r.status).toBe(200);
       vistos.push(...r.body.memorias.map((m) => m.titulo));
       depois = r.body.proxima;
+      if (depois) {
+        expect(cursores.has(depois), "cursor de paginação repetido").toBe(false);
+        cursores.add(depois);
+        expect(cursores.size, "número de páginas além das memórias").toBeLessThan(ORDEM.length + 1);
+      }
     } while (depois);
     return vistos;
   }
@@ -56,7 +62,7 @@ describe.skipIf(!inject("temBanco"))("linha da vida (com banco)", () => {
     const foto = (await como(helena).post(`/api/familias/${helena.idFamilia}/arquivos?tipo=foto`).set("Content-Type", "image/jpeg")
       .send(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(50)]))).body.id;
     const album = await como(helena).post(`/api/familias/${helena.idFamilia}/memorias`).send({
-      tipo: "album", titulo: "álbum com foto de 1940", itens: [{ idArquivo: foto, tipo: "foto", data: { modo: "ano", ano: 1940 }, marcas: [{ nome: "Tio Zé" }] }],
+      tipo: "album", titulo: "álbum com foto de 1940", visibilidade: "familia", itens: [{ idArquivo: foto, tipo: "foto", data: { modo: "ano", ano: 1940 }, marcas: [{ nome: "Tio Zé" }] }],
     });
     expect(album.status).toBe(201);
     // três memórias no mesmo ponto (empate total): ficam na ordem em que foram guardadas

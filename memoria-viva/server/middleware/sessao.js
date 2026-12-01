@@ -2,7 +2,7 @@
 // carregarSessao: roda em toda requisição e preenche req.sessao (ou deixa null).
 // exigirLogin: coloque em toda rota protegida. Esconder um botão na tela NÃO protege nada;
 // quem protege é o servidor recusar a requisição.
-import { naoAutenticado } from "../erros.js";
+import { ErroApi, naoAutenticado } from "../erros.js";
 import { sessaoDoToken } from "../servicos/auth.js";
 
 export const COOKIE = "mv_sessao";
@@ -39,5 +39,10 @@ export function carregarSessao(pool, config) {
 
 export function exigirLogin(req, _res, next) {
   if (!req.sessao) return next(naoAutenticado());
+  // A identidade de uma aba deve continuar sendo a mesma da sessão no momento da operação.
+  const contaDaTela = req.get("X-MV-Conta");
+  if (contaDaTela != null && contaDaTela !== String(req.sessao.idUsuario)) {
+    return next(new ErroApi(409, "CONTA_ALTERADA", "A conta mudou em outra aba. Atualize a página e confira a conta antes de continuar."));
+  }
   next();
 }

@@ -1,16 +1,22 @@
 // SQL do código de convite da família (colunas familia.codigo_convite e familia.codigo_criado_em).
 // Quem pode gerar, trocar ou desligar o código (só a dona) é conferido em servicos/convites.js.
 
+/** Acervo próprio a partir da conta autenticada, sem depender de IDs do navegador. */
+export async function acervoProprio(db, idUsuario) {
+  const [[f]] = await db.execute("SELECT p.id_familia FROM pessoa p JOIN familia f ON f.id_familia = p.id_familia AND f.criado_por = p.id_usuario WHERE p.id_usuario = ? AND papel = 'dona' AND removida_em IS NULL ORDER BY p.id_familia LIMIT 1", [idUsuario]);
+  return f?.id_familia ?? null;
+}
+
 /** Código atual da família (ou null, se os convites estão desligados). */
 export async function codigoDa(db, idFamilia) {
   const [[f]] = await db.execute("SELECT codigo_convite, codigo_criado_em FROM familia WHERE id_familia = ?", [idFamilia]);
   return f ? { codigo: f.codigo_convite, criadoEm: f.codigo_criado_em } : null;
 }
 
-/** Grava um código novo (o antigo deixa de valer na hora) ou null (desliga). Lança ER_DUP_ENTRY se o código já existir. */
+/** Grava um código novo (o antigo deixa de valer na hora) ou null (desliga). Lança 23505 se o código já existir. */
 export async function gravarCodigo(db, idFamilia, codigo) {
   await db.execute(
-    `UPDATE familia SET codigo_convite = ?, codigo_criado_em = ${codigo ? "UTC_TIMESTAMP()" : "NULL"} WHERE id_familia = ?`,
+    `UPDATE familia SET codigo_convite = ?, codigo_criado_em = ${codigo ? "CURRENT_TIMESTAMP" : "NULL"} WHERE id_familia = ?`,
     [codigo, idFamilia],
   );
 }
@@ -68,7 +74,7 @@ export async function jaEstaNaFamilia(db, { idFamilia, idUsuario }) {
 /** Quem entrou pelo código vira uma pessoa nova da árvore, ligada à conta dela (papel familiar). */
 export async function criarMembro(db, { idFamilia, idUsuario, nome, nomeCompleto }) {
   const [r] = await db.execute(
-    "INSERT INTO pessoa (id_familia, id_usuario, papel, nome, nome_completo) VALUES (?, ?, 'familiar', ?, ?)",
+    "INSERT INTO pessoa (id_familia, id_usuario, papel, nome, nome_completo) VALUES (?, ?, 'familiar', ?, ?) RETURNING id_pessoa AS id",
     [idFamilia, idUsuario, nome, nomeCompleto],
   );
   return r.insertId;

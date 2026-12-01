@@ -7,14 +7,16 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "db:local": "node --env-file-if-exists=.env.local server/mysql-local.js",
+    "db:local": "node --env-file-if-exists=.env.local server/postgres-local.js",
     "api": "node --env-file-if-exists=.env.local --watch server/index.js",
+    "db:sincronizar-fotos": "node --env-file-if-exists=.env.local server/sincronizar-fotos.js",
     "db:verificar": "node --env-file-if-exists=.env.local server/verificar-banco.js",
     "db:migrar": "node --env-file-if-exists=.env.local server/migrar.js",
     "db:marcar-base": "node --env-file-if-exists=.env.local server/migrar.js --marcar-base",
     "db:plano": "node --env-file-if-exists=.env.local server/mudar-plano.js",
     "db:apagar-vencidas": "node --env-file-if-exists=.env.local server/apagar-vencidas.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:banco": "node server/testes/rodar-com-banco.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1172.0",
@@ -23,7 +25,7 @@
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.4",
-    "mysql2": "^3.24.6",
+    "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zod": "^4.6.7"

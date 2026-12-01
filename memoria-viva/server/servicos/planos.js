@@ -3,7 +3,7 @@
 // - O catálogo vem só do banco (tabela plano): preço, espaço, pessoas, conversas e os textos da tela.
 // - Os limites que o servidor APLICA são dois, sempre pelo plano da DONA do acervo:
 //     espaço (servicos/arquivos.js, no envio de fotos) e pessoas (servicos/convites.js, nos convites).
-//   "Conversas por mês" e os itens "em breve" são só informação: a IA guiada e esses recursos ainda não existem.
+//   O chat Gemini aplica a cota mensal de mensagens do acervo (servicos/limiteIa.js); outros itens em breve continuam previstos.
 // - Trocar de plano é uma SIMULAÇÃO: não há pagamento, cartão nem cobrança. Só muda o plano da conta.
 // - Plano menor do que o uso (decisão aprovada: "permite e congela"): a troca acontece, nada é apagado e ninguém
 //   sai do acervo; só os novos envios e convites ficam parados até o uso caber no plano.
@@ -37,7 +37,10 @@ export function formatar(p) {
     convidaFamilia: liberaFamilia(p),
     feedFamilia: liberaFamilia(p), // o feed da família só existe nos planos Família (a tela aplica: os comentários ficam no navegador)
     descricao: p.descricao,
-    recursos: lista(p.recursos),
+    recursos: lista(p.recursos).map((r) => r
+      .replace("Convide até 5 pessoas da família para ver o acervo e a árvore", "Até 5 pessoas no acervo (incluindo você): árvore e memórias compartilhadas")
+      .replace("Convide até 10 pessoas da família para ver o acervo e a árvore", "Até 10 pessoas no acervo (incluindo você): árvore e memórias compartilhadas")
+      .replace("Feed da família, com os comentários de todos", "Feed de memórias compartilhadas da família")),
     emBreve: lista(p.em_breve),
   };
 }
@@ -72,14 +75,19 @@ export async function daConta(pool, idUsuario) {
     const { limite: limitePessoas } = await convites.limiteDaFamilia(pool, a.id_familia);
     const pessoas = await convites.contarMembros(pool, a.id_familia);
     const espaco = await arquivos.espaco(pool, a.id_familia);
+    const [[ia]] = await pool.execute("SELECT quantidade FROM uso_ia_acervo_mes WHERE id_familia=? AND mes=date_trunc('month',CURRENT_DATE)::date", [a.id_familia]);
     acervos.push({
       id: a.id_familia,
       nome: a.nome,
       papel: a.papel,
       dona: a.nome_dona,
-      plano: a.plano_dona, // o plano que vale neste acervo (o da dona)
+      plano: a.plano_dona,
+      planoId: a.id_plano_dona,
+      conversasMes: a.creditos_ia_mes,
+      iaUsadasMes: ia?.quantidade ?? 0,
+      podePublicar: (limitePessoas == null || limitePessoas > 1) && (limitePessoas == null || pessoas <= limitePessoas) && (espaco.limite != null && espaco.usado < espaco.limite), // o plano que vale neste acervo (o da dona)
       pessoas: { usadas: pessoas, limite: limitePessoas, passou: limitePessoas != null && pessoas > limitePessoas },
-      espaco: { usadoBytes: espaco.usado, limiteBytes: espaco.limite, passou: espaco.limite != null && espaco.usado > espaco.limite },
+      espaco: espaco ? { usadoBytes: espaco.usado, limiteBytes: espaco.limite, passou: espaco.limite != null && espaco.usado > espaco.limite } : null,
     });
   }
   return {

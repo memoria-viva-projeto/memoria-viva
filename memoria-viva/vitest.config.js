@@ -9,7 +9,7 @@ export default defineConfig({
     setupFiles: ["server/testes/ambiente.js"],
     globalSetup: ["server/testes/preparar-banco.js"],
     fileParallelism: false, // os testes de banco dividem o mesmo banco de teste: um arquivo por vez
-    testTimeout: 20000,
-    hookTimeout: 60000,
+    testTimeout: 120000,
+    hookTimeout: 180000,
   },
 });

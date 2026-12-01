@@ -6,3 +6,8 @@ try {
   /* sem .env.local: os testes de banco serão pulados */
 }
 process.env.NODE_ENV = "test";
+
+// O nome único preparado pelo globalSetup é compartilhado pelos workers.
+import { inject } from "vitest";
+const nomeDaRodada = inject("nomeBancoTeste");
+if (nomeDaRodada) process.env.DB_NOME_TESTE = nomeDaRodada;

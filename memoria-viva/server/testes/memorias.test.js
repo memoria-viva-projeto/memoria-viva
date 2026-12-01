@@ -48,7 +48,7 @@ describe.skipIf(!inject("temBanco"))("memórias (com banco)", () => {
       expect(r.body).not.toHaveProperty("detalhes");
       expect(r.body.confirmadaEm).toBeTruthy();
       const [[l]] = await pool.execute("SELECT data_modo, data_ano, data_aprox FROM memoria WHERE id_memoria = ?", [r.body.id]);
-      expect(l).toEqual({ data_modo: "decada", data_ano: 1970, data_aprox: 0 });
+      expect(l).toEqual({ data_modo: "decada", data_ano: 1970, data_aprox: false });
 
       const aberta = await como(helena).get(`/api/memorias/${r.body.id}`);
       expect(aberta.status).toBe(200);
@@ -106,7 +106,7 @@ describe.skipIf(!inject("temBanco"))("memórias (com banco)", () => {
   describe("quem vê o acervo: a dona e quem entrou na família; mais ninguém", () => {
     let idDaHelena;
     beforeAll(async () => {
-      idDaHelena = (await guardar(helena, { tipo: "foto", titulo: "Segredo da Helena." })).body.id;
+      idDaHelena = (await guardar(helena, { tipo: "foto", titulo: "Segredo da Helena.", visibilidade: "familia" })).body.id;
     });
 
     // "404 igual a inexistente": quem não pode ver não descobre nem que a memória existe
@@ -141,26 +141,26 @@ describe.skipIf(!inject("temBanco"))("memórias (com banco)", () => {
     const papel = (p) => pool.execute("UPDATE pessoa SET papel = ? WHERE id_pessoa = ?", [p, claraNaHelena]);
 
     it("estar na árvore, sem a conta ligada, não dá acesso", async () => {
-      const [r] = await pool.execute("INSERT INTO pessoa (id_familia, papel, nome) VALUES (?, 'familiar', 'Clara')", [helena.idFamilia]);
+      const [r] = await pool.execute("INSERT INTO pessoa (id_familia, papel, nome) VALUES (?, 'familiar', 'Clara') RETURNING id_pessoa AS id", [helena.idFamilia]);
       claraNaHelena = r.insertId;
       await naoVe(clara);
     });
 
     it("parentesco (laço) não dá acesso", async () => {
-      await pool.execute("INSERT INTO laco (id_familia, tipo, id_de, id_para) VALUES (?, 'avos', ?, ?)", [
+      await pool.execute("INSERT INTO laco (id_familia, tipo, id_de, id_para) VALUES (?, 'avos', ?, ?) RETURNING id_laco AS id", [
         helena.idFamilia, helena.idPessoa, claraNaHelena,
       ]);
       await naoVe(clara);
     });
 
     it("aparecer na memória ou ser marcada na foto não dá acesso", async () => {
-      await pool.execute("INSERT INTO memoria_pessoa (id_memoria, id_pessoa) VALUES (?, ?)", [idDaHelena, claraNaHelena]);
+      await pool.execute("INSERT INTO memoria_pessoa (id_memoria, id_pessoa) VALUES (?, ?) RETURNING id_memoria_pessoa AS id", [idDaHelena, claraNaHelena]);
       const [arq] = await pool.execute(
-        "INSERT INTO arquivo (id_familia, tipo, mime, tamanho_bytes, enviado_por) VALUES (?, 'foto', 'image/jpeg', 1, ?)",
+        "INSERT INTO arquivo (id_familia, tipo, mime, tamanho_bytes, enviado_por) VALUES (?, 'foto', 'image/jpeg', 1, ?) RETURNING id_arquivo AS id",
         [helena.idFamilia, helena.idUsuario],
       );
-      const [item] = await pool.execute("INSERT INTO item_memoria (id_memoria, tipo, id_arquivo) VALUES (?, 'foto', ?)", [idDaHelena, arq.insertId]);
-      await pool.execute("INSERT INTO marcacao (id_item, id_pessoa) VALUES (?, ?)", [item.insertId, claraNaHelena]);
+      const [item] = await pool.execute("INSERT INTO item_memoria (id_memoria, tipo, id_arquivo) VALUES (?, 'foto', ?) RETURNING id_item AS id", [idDaHelena, arq.insertId]);
+      await pool.execute("INSERT INTO marcacao (id_item, id_pessoa) VALUES (?, ?) RETURNING id_marcacao AS id", [item.insertId, claraNaHelena]);
       await naoVe(clara);
     });
 
@@ -184,12 +184,12 @@ describe.skipIf(!inject("temBanco"))("memórias (com banco)", () => {
     });
 
     it("dona tirada da árvore perde o acesso", async () => {
-      const [r] = await pool.execute("INSERT INTO pessoa (id_familia, id_usuario, papel, nome) VALUES (?, ?, 'dona', 'Clara')", [
+      const [r] = await pool.execute("INSERT INTO pessoa (id_familia, id_usuario, papel, nome) VALUES (?, ?, 'dona', 'Clara') RETURNING id_pessoa AS id", [
         helena.idFamilia, clara.idUsuario,
       ]);
       // com papel de dona ela veria (é a regra); removida da árvore, deixa de ver
       expect((await como(clara).get(`/api/memorias/${idDaHelena}`)).status).toBe(200);
-      await pool.execute("UPDATE pessoa SET removida_em = UTC_TIMESTAMP() WHERE id_pessoa = ?", [r.insertId]);
+      await pool.execute("UPDATE pessoa SET removida_em = CURRENT_TIMESTAMP WHERE id_pessoa = ?", [r.insertId]);
       await naoVe(clara);
     });
 
@@ -199,7 +199,7 @@ describe.skipIf(!inject("temBanco"))("memórias (com banco)", () => {
       expect((await como(clara).get(`/api/familias/${helena.idFamilia}/memorias`)).status).toBe(200);
       expect((await guardar(clara, { tipo: "foto" }, helena.idFamilia)).status).toBe(404);
       expect((await como(clara).delete(`/api/memorias/${idDaHelena}`)).status).toBe(404);
-      await pool.execute("UPDATE pessoa SET removida_em = UTC_TIMESTAMP() WHERE id_pessoa = ?", [claraNaHelena]);
+      await pool.execute("UPDATE pessoa SET removida_em = CURRENT_TIMESTAMP WHERE id_pessoa = ?", [claraNaHelena]);
       await naoVe(clara);
     });
 
@@ -281,15 +281,15 @@ describe.skipIf(!inject("temBanco"))("memórias (com banco)", () => {
     it("apaga mesmo com item, marcação, comentário, reação, compartilhamento e palpite da IA", async () => {
       const id = (await guardar(helena, { tipo: "foto" })).body.id;
       const [arq] = await pool.execute(
-        "INSERT INTO arquivo (id_familia, tipo, mime, tamanho_bytes, enviado_por) VALUES (?, 'foto', 'image/jpeg', 1, ?)",
+        "INSERT INTO arquivo (id_familia, tipo, mime, tamanho_bytes, enviado_por) VALUES (?, 'foto', 'image/jpeg', 1, ?) RETURNING id_arquivo AS id",
         [helena.idFamilia, helena.idUsuario],
       );
-      const [{ insertId: id_item }] = await pool.execute("INSERT INTO item_memoria (id_memoria, tipo, id_arquivo) VALUES (?, 'foto', ?)", [id, arq.insertId]);
-      await pool.execute("INSERT INTO marcacao (id_item, id_pessoa) VALUES (?, ?)", [id_item, helena.idPessoa]);
-      await pool.execute("INSERT INTO comentario (id_memoria, id_pessoa, texto) VALUES (?, ?, 'Que saudade')", [id, helena.idPessoa]);
+      const [{ insertId: id_item }] = await pool.execute("INSERT INTO item_memoria (id_memoria, tipo, id_arquivo) VALUES (?, 'foto', ?) RETURNING id_item AS id", [id, arq.insertId]);
+      await pool.execute("INSERT INTO marcacao (id_item, id_pessoa) VALUES (?, ?) RETURNING id_marcacao AS id", [id_item, helena.idPessoa]);
+      await pool.execute("INSERT INTO comentario (id_memoria, id_pessoa, texto) VALUES (?, ?, 'Que saudade') RETURNING id_comentario AS id", [id, helena.idPessoa]);
       await pool.execute("INSERT INTO reacao (id_memoria, id_pessoa) VALUES (?, ?)", [id, helena.idPessoa]);
       await pool.execute("INSERT INTO compartilhamento (id_memoria, id_pessoa) VALUES (?, ?)", [id, helena.idPessoa]);
-      await pool.execute("INSERT INTO sugestao_ia (id_memoria, id_item, campo, texto) VALUES (?, ?, 'data', '1970')", [id, id_item]);
+      await pool.execute("INSERT INTO sugestao_ia (id_memoria, id_item, campo, texto) VALUES (?, ?, 'data', '1970') RETURNING id_sugestao AS id", [id, id_item]);
 
       expect((await como(helena).delete(`/api/memorias/${id}`)).status).toBe(204);
       for (const t of ["memoria", "item_memoria", "comentario", "reacao", "compartilhamento", "sugestao_ia"]) {

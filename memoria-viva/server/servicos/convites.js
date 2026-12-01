@@ -38,6 +38,13 @@ async function exigirDona(db, { idFamilia, idUsuario }) {
   if (!(await memorias.idDonaDaFamilia(db, { idFamilia, idUsuario }))) throw familiaNaoEncontrada();
 }
 
+export async function acervoProprio(pool, idUsuario) {
+  const id = await convites.acervoProprio(pool, idUsuario);
+  if (id == null) throw new ErroApi(404, "ACERVO_PROPRIO_INDISPONIVEL",
+    "Não encontramos o acervo pessoal desta conta. Saia e entre novamente. Se o problema continuar, peça ao suporte para verificar o vínculo da sua conta.");
+  return id;
+}
+
 /** O que a dona vê: o código, quantos já entraram e quantos cabem. */
 export async function ver(pool, { idUsuario, idFamilia }) {
   await exigirDona(pool, { idFamilia, idUsuario });
@@ -56,11 +63,15 @@ export async function gerar(pool, { idUsuario, idFamilia }) {
     }
     // a chance de sortear um código que já existe é mínima; se acontecer, sorteia de novo
     for (let tentativa = 0; ; tentativa++) {
+      await conn.query("SAVEPOINT codigo_convite");
       try {
         await convites.gravarCodigo(conn, idFamilia, novoCodigo());
+        await conn.query("RELEASE SAVEPOINT codigo_convite");
         return;
       } catch (e) {
-        if (e?.code !== "ER_DUP_ENTRY" || tentativa >= 4) throw e;
+        await conn.query("ROLLBACK TO SAVEPOINT codigo_convite");
+        await conn.query("RELEASE SAVEPOINT codigo_convite");
+        if (e?.code !== "23505" || tentativa >= 4) throw e;
       }
     }
   });

@@ -182,7 +182,7 @@ function Pessoa({ f, id, tam = 52 }) {
  * "De geração em geração": o retrato de quem é dona da conta colado no álbum, com a família em volta.
  * Fica no perfil (seção "Sua família"). Sem a família carregada ainda, usa a lista da conta.
  */
-export function MuralFamilia({ f, ajudante }) {
+export function MuralFamilia({ f }) {
   const eu = CONTA.pessoa;
   const pessoas = f ? f.pessoas.filter((p) => !p.removida) : CONTA.familia.filter((p) => !p.removida);
   const gen = f ? geracoes(f) : new Map();
@@ -212,7 +212,6 @@ export function MuralFamilia({ f, ajudante }) {
           <li><b>{pessoas.length}</b> {pessoas.length === 1 ? "pessoa" : "pessoas"}</li>
           {f && <li><b>{gens.size}</b> {gens.size === 1 ? "geração" : "gerações"}</li>}
         </ul>
-        {ajudante && <p className="pf-ajuda"><Avatar id={ajudante.id} tam={36} /><span><b>{ajudante.nome}</b> ajuda você a cuidar deste perfil.</span></p>}
         <div className="fm-acoes">
           <Link className="btn btn-s" para={ROTAS.familia}><Icone nome="familia" />Ver a família</Link>
           <Link className="btn btn-s" para={`${ROTAS.familia}/arvore`}><Icone nome="arvore" />Ver a árvore</Link>
@@ -353,7 +352,7 @@ export function FamiliaInicio({ f, children }) {
       </section>
 
       {children ? (
-        <p className="fm-privado"><Icone nome="conselho" />Quem entrar com o código da família vê estas pessoas e as memórias, mas não muda nada. Ninguém precisa ter conta no Memória Viva para estar aqui.</p>
+        <p className="fm-privado"><Icone nome="conselho" />Quem entrar com o código da família vê estas pessoas e as memórias compartilhadas, não as privadas. Ninguém precisa ter conta no Memória Viva para estar aqui.</p>
       ) : (
         <p className="fm-privado"><Icone nome="conselho" />Só você vê essas pessoas. Ninguém precisa ter conta no Memória Viva. Se um dia tiverem, só verão o que você escolher mostrar.</p>
       )}

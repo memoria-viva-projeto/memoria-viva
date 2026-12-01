@@ -1,7 +1,8 @@
-// Onde ficam os arquivos (as fotos). Duas versões, com as MESMAS funções, e o resto do servidor não sabe qual é:
+// Onde ficam os arquivos (as fotos). As três versões têm as mesmas funções:
+//   - postgres: bytes compartilhados no PostgreSQL privado, para o protótipo;
 //   - local: uma pasta no disco do servidor (ARQUIVOS_PASTA). Usada no desenvolvimento e nos testes;
 //   - s3:    um bucket na nuvem (AWS S3, ou Cloudflare R2 / Backblaze B2 / MinIO, que falam a mesma língua).
-// Qual usar vem da tabela configuracao (armazenamento = local | s3; s3_bucket, s3_regiao, s3_endereco).
+// Qual usar vem da tabela configuracao (armazenamento = postgres | local | s3; s3_bucket, s3_regiao, s3_endereco).
 // As chaves de acesso da nuvem NUNCA ficam no banco: o SDK lê AWS_ACCESS_KEY_ID e AWS_SECRET_ACCESS_KEY do ambiente
 // (ou o papel IAM da máquina).
 //
@@ -12,8 +13,9 @@
 // O bucket e a pasta são PRIVADOS: nada é servido direto; o arquivo só sai por /api/arquivos/:id, que confere o acesso.
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { emTransacao } from "./db.js";
 import { pipeline } from "node:stream/promises";
 import { Transform, Writable } from "node:stream";
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -103,7 +105,7 @@ export function criarArmazenamento(pasta) {
     return r;
   }
 
-  return { tipo: "local", pasta, caminho, gravar, apagar, entregar, listar };
+  return { tipo: "local", pasta, caminho, gravar, apagar, entregar, listar, ler: local => readFile(caminho(local)) };
 }
 
 // ---------------------------------------------------------------- S3 (nuvem)
@@ -177,7 +179,108 @@ export function criarArmazenamentoS3({ bucket, regiao, endereco }, { cliente } =
     return r;
   }
 
-  return { tipo: "s3", bucket, gravar, apagar, entregar, listar };
+  async function ler(local) {
+    const r = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: chave(local) }));
+    return Buffer.from(await r.Body.transformToByteArray());
+  }
+  return { tipo: "s3", bucket, gravar, apagar, entregar, listar, ler };
+}
+
+// ---------------------------------------------------------------- PostgreSQL compartilhado (protótipo)
+// Cada servidor usa os mesmos bytes. A tabela interna nunca é exposta pela API de dados.
+// Os nomes são aleatórios e a autorização continua na rota /api/arquivos/:id.
+// O disco original serve de fallback para fotos antigas; não há mudança nos nomes ou IDs.
+
+export function criarArmazenamentoPostgres(pool, pasta) {
+  const legado = criarArmazenamento(pasta);
+  async function gravar(entrada, { limite, subpasta, db = pool }) {
+    const local = conferir({ subpasta, nome: novoNome() });
+    const c = contador(limite), partes = [];
+    await pipeline(entrada, c.stream, new Writable({ write(p, _cod, pronto) { partes.push(p); pronto(); } }));
+    const corpo = Buffer.concat(partes);
+    if (corpo.length) await db.execute(
+      "INSERT INTO arquivo_conteudo (subpasta, nome, conteudo) VALUES (?, ?, ?)",
+      [local.subpasta, local.nome, corpo]);
+    return { ...local, tamanho: c.tamanho, inicio: c.inicio() };
+  }
+  async function apagar(local) {
+    const { subpasta, nome } = conferir(local);
+    await pool.execute("DELETE FROM arquivo_conteudo WHERE subpasta = ? AND nome = ?", [subpasta, nome]);
+    await legado.apagar(local); // se o original antigo estiver nesta máquina
+  }
+  async function entregar(req, res, local, headers) {
+    const { subpasta, nome } = conferir(local);
+    const [[r]] = await pool.execute("SELECT conteudo FROM arquivo_conteudo WHERE subpasta = ? AND nome = ?", [subpasta, nome]);
+    if (!r) return legado.entregar(req, res, local, headers);
+    const corpo = r.conteudo;
+    res.set(headers);
+    // Fotos são pequenas; suporta também requisições de um intervalo de bytes.
+    res.set("Accept-Ranges", "bytes");
+    const range = req.range(corpo.length, { combine: true });
+    if (range === -1) {
+      res.set("Content-Range", `bytes */${corpo.length}`);
+      return res.status(416).end();
+    }
+    if (Array.isArray(range) && range.type === "bytes" && range.length === 1) {
+      const { start, end } = range[0];
+      res.set("Content-Range", `bytes ${start}-${end}/${corpo.length}`);
+      return res.status(206).send(corpo.subarray(start, end + 1));
+    }
+    return res.status(200).send(corpo);
+  }
+  async function listar() {
+    const [l] = await pool.query("SELECT subpasta, nome, criado_em FROM arquivo_conteudo");
+    // A faxina atua no banco compartilhado, não elimina automaticamente os antigos backups locais.
+    return l.map(r => ({ subpasta: r.subpasta, nome: r.nome, mudadoEm: new Date(r.criado_em).getTime() }));
+  }
+
+  // Copia apenas arquivos referenciados pelo banco que ainda não têm cópia compartilhada.
+  // Não apaga os originais nem tenta adivinhar/devolver arquivos inexistentes.
+  async function sincronizarLegado() {
+    const [arquivos] = await pool.query(`SELECT a.id_arquivo, a.subpasta, a.nome_arquivo, a.nome_miniatura,
+      a.tamanho_bytes, a.tamanho_miniatura,
+      NOT EXISTS (SELECT 1 FROM arquivo_conteudo c WHERE c.subpasta=a.subpasta AND c.nome=a.nome_arquivo) AS falta_original,
+      NOT EXISTS (SELECT 1 FROM arquivo_conteudo c WHERE c.subpasta=a.subpasta AND c.nome=a.nome_miniatura) AS falta_mini
+      FROM arquivo a WHERE a.nome_arquivo IS NOT NULL`);
+    const resultado = { copiados: 0, ausentes: 0, invalidos: 0 };
+    for (const a of arquivos) {
+      for (const [nome, falta, tamanho, limite] of [
+        [a.nome_arquivo, a.falta_original, a.tamanho_bytes, 20 * 1024 * 1024],
+        [a.nome_miniatura, a.falta_mini, a.tamanho_miniatura, 2 * 1024 * 1024],
+      ]) {
+        if (!nome || !falta) continue;
+        const local = { subpasta: a.subpasta, nome };
+        let corpo;
+        try {
+          const arq = legado.caminho(local);
+          const info = await stat(arq);
+          if (!info.isFile() || info.size < 1 || info.size > limite || (tamanho != null && info.size !== Number(tamanho))) {
+            resultado.invalidos++; continue;
+          }
+          corpo = await readFile(arq);
+          if (corpo.length !== info.size) { resultado.invalidos++; continue; }
+        } catch (e) {
+          if (e.code === "ENOENT") { resultado.ausentes++; continue; }
+          throw e;
+        }
+        // Se alguém apagou a foto enquanto copiávamos, não ressuscita os bytes.
+        const inseridos = await emTransacao(pool, async conn => {
+          const [[atual]] = await conn.execute("SELECT subpasta, nome_arquivo, nome_miniatura FROM arquivo WHERE id_arquivo = ? FOR UPDATE", [a.id_arquivo]);
+          if (!atual || atual.subpasta !== a.subpasta || ![atual.nome_arquivo, atual.nome_miniatura].includes(nome)) return 0;
+          const [r] = await conn.execute("INSERT INTO arquivo_conteudo (subpasta, nome, conteudo) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", [a.subpasta, nome, corpo]);
+          return r.affectedRows;
+        });
+        resultado.copiados += inseridos;
+      }
+    }
+    return resultado;
+  }
+  async function ler(local, db = pool) {
+    const { subpasta, nome } = conferir(local);
+    const [[r]] = await db.execute("SELECT conteudo FROM arquivo_conteudo WHERE subpasta = ? AND nome = ?", [subpasta, nome]);
+    return r ? r.conteudo : legado.ler(local);
+  }
+  return { tipo: "postgres", gravar, apagar, entregar, listar, sincronizarLegado, ler };
 }
 
 // ---------------------------------------------------------------- qual usar
@@ -188,12 +291,13 @@ export async function armazenamentoConfigurado(pool, config) {
   try {
     [linhas] = await pool.query("SELECT chave, valor FROM configuracao");
   } catch (e) {
-    if (e?.code === "ER_NO_SUCH_TABLE") throw new Error("Falta a tabela configuracao no banco. Rode  npm run db:migrar.");
+    if (e?.code === "42P01") throw new Error("Falta a tabela configuracao no banco. Rode  npm run db:migrar.");
     throw e;
   }
   const c = Object.fromEntries(linhas.map((l) => [l.chave, l.valor?.trim() || null]));
   const tipo = c.armazenamento || "local";
+  if (tipo === "postgres") return criarArmazenamentoPostgres(pool, config.arquivosPasta);
   if (tipo === "s3") return criarArmazenamentoS3({ bucket: c.s3_bucket, regiao: c.s3_regiao, endereco: c.s3_endereco });
-  if (tipo !== "local") throw new Error(`Armazenamento "${tipo}" não existe. Use local ou s3 na tabela configuracao.`);
+  if (tipo !== "local") throw new Error(`Armazenamento "${tipo}" não existe. Use postgres, local ou s3 na tabela configuracao.`);
   return criarArmazenamento(config.arquivosPasta);
 }

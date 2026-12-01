@@ -132,11 +132,11 @@ function MenuOpcoes({ x, onEditar, onExcluir }) {
 
 /** Editar uma lembrança da demonstração ali mesmo: título, quando, onde e a história. */
 function PainelEditar({ x, onGuardar, onCancelar }) {
-  const [c, setC] = useState({ titulo: x.m.titulo || "", quando: x.quando, lugar: x.lugar, texto: x.relato });
+  const [c, setC] = useState({ titulo: x.m.titulo || "", quando: x.quando, lugar: x.lugar, texto: x.relato, visibilidade: x.visibilidade ?? "familia" });
   const mudar = (k) => (v) => setC((o) => ({ ...o, [k]: typeof v === "string" ? v : v.target.value }));
   const guardar = (e) => {
     e.preventDefault();
-    onGuardar({ titulo: c.titulo.trim(), quando: c.quando.trim(), lugar: c.lugar.trim(), texto: c.texto.trim() });
+    onGuardar({ titulo: c.titulo.trim(), quando: c.quando.trim(), lugar: c.lugar.trim(), texto: c.texto.trim(), visibilidade: c.visibilidade });
   };
   const id = (k) => `ed-${x.id}-${k}`;
   return (
@@ -148,6 +148,7 @@ function PainelEditar({ x, onGuardar, onCancelar }) {
         <div className="ed-campo"><label htmlFor={id("lugar")}>Onde</label><input id={id("lugar")} value={c.lugar} onChange={mudar("lugar")} placeholder="Cidade, bairro, rua" /></div>
       </div>
       <div className="ed-campo"><label htmlFor={id("texto")}>A história</label><TextoLivre id={id("texto")} valor={c.texto} onMudar={mudar("texto")} linhas={3} /></div>
+      <div className="ed-campo"><label htmlFor={id("visibilidade")}>Quem pode ver?</label><select id={id("visibilidade")} value={c.visibilidade} onChange={mudar("visibilidade")}><option value="so_eu">Só eu (privada)</option><option value="familia">Família (feed)</option></select></div>
       <div className="mm-painel-bt">
         <button type="submit" className="btn btn-p btn-sm"><Icone nome="certo" />Guardar</button>
         <button type="button" className="btn-l" onClick={onCancelar}>Cancelar</button>
@@ -190,7 +191,7 @@ export function Publicacao({ x, guardados, sugestoes, onComentar, onReagir, onAp
       <header className="mm-cab">
         <AvatarPerfil id={x.autor} tam={40} />
         <p className="mm-quem"><b><NomePerfil id={x.autor}>{nomeCurto(x.autor)}</NomePerfil></b><span>{origem} {tempo(x.em)}</span></p>
-        <span className="mm-tipo"><Icone nome={NOME_TIPO[x.tipo] ? x.tipo : "memorias"} tam={16} /><span className="mm-tipo-txt">{NOME_TIPO[x.tipo] || "Lembrança"}</span></span>
+        <span className="mm-tipo"><Icone nome={NOME_TIPO[x.tipo] ? x.tipo : "memorias"} tam={16} /><span className="mm-tipo-txt">{NOME_TIPO[x.tipo] || "Lembrança"} · {x.visibilidade === "familia" ? "Família" : "Privada"}</span></span>
         {onExcluir && <MenuOpcoes x={x} onEditar={() => setPainel("editar")} onExcluir={() => setExcluindo(true)} />}
       </header>
       {excluindo && (

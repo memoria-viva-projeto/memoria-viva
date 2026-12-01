@@ -185,7 +185,7 @@ export default function Planos({ real, perfil, onAviso }) {
         {deOutros.length > 0 && (
           <div className="pl-outros">
             {deOutros.map((a) => (
-              <p key={a.id}><Icone nome="familia" />No acervo <b>{a.nome}</b>, vale o plano {a.plano} de {a.dona}: o espaço e as vagas de lá são dele.</p>
+              <p key={a.id}><Icone nome="familia" />No acervo <b>{a.nome}</b>, vale o plano {a.plano} de {a.dona}: o espaço, as vagas e a cota de IA são desse acervo. Seu plano pessoal não muda.</p>
             ))}
           </div>
         )}
@@ -217,7 +217,7 @@ export default function Planos({ real, perfil, onAviso }) {
           const cicloDoCartao = p.gratis ? null : ciclo;
           const mesmo = ehAtual && (meu.ciclo ?? null) === cicloDoCartao;
           const pr = preco(p, ciclo);
-          const breve = [...p.emBreve, `${p.conversasMes} conversas guiadas por mês`];
+          const breve = [...p.emBreve];
           return (
             <li key={p.id} className={`pl-card${ehAtual ? " atual" : ""}`} aria-current={ehAtual ? "true" : undefined}>
               {ehAtual && <span className="pl-selo"><Icone nome="estrela" tam={18} />Seu plano</span>}
@@ -228,6 +228,7 @@ export default function Planos({ real, perfil, onAviso }) {
               <ul className="pl-limites">
                 <li><Icone nome="memorias" />{p.espacoGb} GB de espaço</li>
                 <li><Icone nome="familia" />{pessoasTexto(p)}</li>
+                <li><Icone nome="conversar" />{p.conversasMes} mensagens de IA por mês</li>
               </ul>
               <ul className="pl-rec">
                 {p.recursos.map((r) => <li key={r}><Icone nome="certo" />{r}</li>)}
@@ -261,8 +262,8 @@ export default function Planos({ real, perfil, onAviso }) {
               <tr><th scope="row">Espaço</th>{catalogo.map((p) => <td key={p.id}>{p.espacoGb} GB</td>)}</tr>
               <tr><th scope="row">Pessoas no acervo</th>{catalogo.map((p) => <td key={p.id}>{p.limitePessoas === 1 ? "Só você" : `Até ${p.limitePessoas}`}</td>)}</tr>
               <tr><th scope="row">Convidar a família</th>{catalogo.map((p) => <td key={p.id}>{p.convidaFamilia ? "Sim" : "Não"}</td>)}</tr>
-              <tr><th scope="row">Feed da família, com comentários</th>{catalogo.map((p) => <td key={p.id}>{p.feedFamilia ? "Sim" : "Não"}</td>)}</tr>
-              <tr><th scope="row">Conversas guiadas por mês <span className="pl-breve-selo">em breve</span></th>{catalogo.map((p) => <td key={p.id}>{p.conversasMes}</td>)}</tr>
+              <tr><th scope="row">Feed de memórias compartilhadas</th>{catalogo.map((p) => <td key={p.id}>{p.feedFamilia ? "Sim" : "Não"}</td>)}</tr>
+              <tr><th scope="row">Mensagens de IA por mês (protótipo)</th>{catalogo.map((p) => <td key={p.id}>{p.conversasMes}</td>)}</tr>
             </tbody>
           </table>
         </div>

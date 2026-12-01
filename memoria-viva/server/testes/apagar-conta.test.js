@@ -24,7 +24,7 @@ describe.skipIf(!inject("temBanco"))("apagar a conta (com banco)", () => {
   const desistir = (quem, senha = quem.senha) => request(app).post("/api/auth/desistir-apagar").send({ email: quem.email, senha });
   const contar = async (sql, params) => Number((await pool.execute(sql, params))[0][0].n);
   // "passa o tempo": põe a data de apagar no passado
-  const vencer = (quem) => pool.execute("UPDATE usuario SET apagar_em = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE id_usuario = ?", [quem.idUsuario]);
+  const vencer = (quem) => pool.execute("UPDATE usuario SET apagar_em = CURRENT_TIMESTAMP - INTERVAL '1 minute' WHERE id_usuario = ?", [quem.idUsuario]);
 
   /** Uma dona com acervo de verdade: álbum com data, foto, rascunho, pessoa com nascimento, laço e código. */
   async function donaComAcervo(nome) {

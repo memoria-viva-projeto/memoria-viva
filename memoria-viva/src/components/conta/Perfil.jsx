@@ -28,7 +28,6 @@ export default function Perfil({ perfil, familia, memorias, real = false, onAvis
   const fav = perfil.favoritos || {};
   const resumo = resumoFamilia();
   const l = legado(memorias);
-  const ajudante = perfil.ajudante && pessoa(perfil.ajudante);
   const ordem = [...memorias].sort((a, b) => b.ano - a.ano);
 
   const quem = [
@@ -68,7 +67,7 @@ export default function Perfil({ perfil, familia, memorias, real = false, onAvis
             <Link className="btn btn-p" para={ROTAS.editar}><Icone nome="corrigir" />Editar perfil</Link>
             <BotaoOuvir texto={textoFalado} rotulo="Ouvir seu perfil" className="btn btn-s" />
             <button type="button" className="btn btn-s" onClick={onAbrirAjustes} aria-haspopup="dialog"><Icone nome="ajustes" />Ajustes</button>
-            {onSair && <button type="button" className="btn btn-s" onClick={onSair}><Icone nome="sair" />Sair da conta</button>}
+            {onSair && <button type="button" className="btn btn-s" onClick={onSair}><Icone nome="sair" />{real ? "Sair da conta" : "Sair da demonstração"}</button>}
           </div>
         </div>
       </header>
@@ -126,7 +125,7 @@ export default function Perfil({ perfil, familia, memorias, real = false, onAvis
       </section>
 
       {/* sua família: o retrato no álbum com a família em volta (de geração em geração) */}
-      <MuralFamilia f={familia} ajudante={ajudante} />
+      <MuralFamilia f={familia} />
 
       <section className="pf-bloco pf-legado" aria-labelledby="pf-leg">
         <h2 id="pf-leg" className="pf-h2">Seu legado</h2>
@@ -136,7 +135,7 @@ export default function Perfil({ perfil, familia, memorias, real = false, onAvis
           <li><b>{l.cidades}</b> cidades</li>
         </ul>
         <p>Tudo o que você conta fica guardado para quem vem depois.</p>
-        <button type="button" className="btn btn-s" onClick={() => onAviso()}><Icone nome="linha" />Ver minha linha da vida</button>
+        <Link className="btn btn-s" para={`${ROTAS.historia}?aba=linha`}><Icone nome="linha" />Ver minha linha da vida</Link>
       </section>
 
       <section className="pf-lembrancas" aria-labelledby="pf-lem">

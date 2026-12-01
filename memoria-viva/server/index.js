@@ -17,7 +17,7 @@ try {
 }
 
 const pool = criarPool(config.banco);
-// onde ficam as fotos (pasta local ou S3) vem da tabela configuracao
+// onde ficam as fotos (PostgreSQL, pasta local ou S3) vem da tabela configuracao
 let armazenamento;
 try {
   armazenamento = await armazenamentoConfigurado(pool, config);

@@ -104,6 +104,7 @@ export async function apagarLaco(pool, { idUsuario, idLaco }) {
 /** O membro sai da família por vontade própria. A dona não pode sair (a família ficaria sem dona). */
 export async function sairDaFamilia(pool, { idUsuario, idFamilia }) {
   await emTransacao(pool, async (conn) => {
+    await conn.execute("SELECT id_familia FROM familia WHERE id_familia = ? FOR UPDATE", [idFamilia]);
     const eu = await memorias.papelNaFamilia(conn, { idFamilia, idUsuario });
     if (!eu) throw familiaNaoEncontrada();
     if (eu.papel === "dona") {
@@ -112,5 +113,6 @@ export async function sairDaFamilia(pool, { idUsuario, idFamilia }) {
     const propria = await pessoas.buscarPropria(conn, { idPessoa: eu.idPessoa, idUsuario, travar: true });
     if (!propria) throw pessoaNaoEncontrada();
     await pessoas.tirarDaArvore(conn, eu.idPessoa);
+    await conn.execute("UPDATE pessoa SET id_usuario = NULL WHERE id_pessoa = ? AND removida_em IS NOT NULL", [eu.idPessoa]);
   });
 }

@@ -313,7 +313,7 @@ export function usarContaReal(usuario, familias = []) {
   sessao.idUsuario = usuario.id;
   sessao.plano = usuario.plano || null; // { id, nome, ciclo, feedFamilia }: o que o plano libera vem do servidor
   // o acervo onde ela é dona (é nele que as memórias são guardadas no servidor)
-  const minha = familias.find((f) => f.papel === "dona") || familias[0];
+  const minha = familias.find((f) => f.papel === "dona");
   sessao.idFamilia = minha?.id ?? null;
   sessao.idPessoa = minha?.idPessoa ?? null; // a pessoa "você" (o perfil) nessa família
   sessao.familias = familias;

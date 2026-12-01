@@ -538,3 +538,32 @@ html.pg-conta[data-tema="escuro"] .mm-ok{color:var(--c-folha)}
 .mm-bloq p{margin:0;color:var(--c-texto-2)}
 .mm-bloq-ic{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--c-bloco);color:var(--anil)}
 .mm-bloq-acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+
+/* Feed familiar real: as cores seguem o tema da conta. */
+.ff{display:grid;gap:14px;margin:22px 0;min-width:0}
+.ff-cab{display:flex;gap:12px;align-items:start;justify-content:space-between;flex-wrap:wrap}
+.ff-cab p,.ff-post-cab span,.ff-post-corpo small,.ff-presentes,.ff-comentarios small{color:var(--c-texto-2);font-size:.9rem}
+.ff-post-cab,.ff-post-corpo{display:grid;gap:5px;padding:14px 16px}
+.ff-post-cab b{color:var(--c-titulo)}
+.ff-foto{display:block;background:var(--c-campo)}
+.ff-foto .mi{width:100%;height:clamp(180px,32vw,350px);display:flex;align-items:center;justify-content:center}
+.ff-foto .mi:has(.ff-foto-aviso){flex-direction:column;gap:10px;text-align:center;padding:14px}
+.ff-foto-aviso{font-size:.88rem;color:var(--c-texto-2);max-width:95%}
+.ff-foto .mi img{width:100%;height:100%;object-fit:contain}
+.ff-titulo{font:750 1.2rem var(--f-display);color:var(--c-titulo)}
+.ff-post-corpo p,.ff-comentarios p{overflow-wrap:anywhere;white-space:pre-wrap}
+.ff-interacoes{display:grid;gap:8px;padding:8px 14px 14px;border-top:1px solid var(--c-borda)}
+.ff-acoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.ff-acoes .mm-acao{white-space:normal;position:static;flex-direction:row;flex-wrap:wrap;font-size:.9rem}
+.ff-acoes .mm-n{position:static}
+@media(min-width:900px){.ff-acoes{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}}
+.ff-painel{display:grid;gap:10px;padding:12px;border:1px solid var(--c-borda);border-radius:12px;background:var(--c-campo)}
+.ff-painel summary{cursor:pointer;font-weight:700}
+.ff-painel[open] summary{margin-bottom:8px}
+.ff-comentarios{display:grid;gap:8px;padding:0;list-style:none}
+.ff-comentarios li{display:grid;gap:5px;padding:10px;border-radius:8px;background:var(--c-cartao)}
+.ff-comentarios li>div{display:flex;align-items:flex-start;flex-wrap:wrap;justify-content:space-between;gap:6px}
+.ff-comentarios .btn-l{justify-self:start}
+.ff-form,.ff-form label{display:grid;gap:6px}
+.ff-form textarea,.ff-form select{width:100%;padding:9px;border:1px solid var(--c-borda);background:var(--c-cartao);color:var(--c-texto);border-radius:8px;font:inherit;resize:vertical}
+.ff-form-botoes{display:flex;gap:12px;flex-wrap:wrap;align-items:center}

@@ -12,10 +12,11 @@ import { rotasConta } from "./rotas/conta.js";
 import { rotasConvites } from "./rotas/convites.js";
 import { rotasSaude } from "./rotas/saude.js";
 import { rotasArquivos } from "./rotas/arquivos.js";
+import { rotasIaChat } from "./rotas/iaChat.js";
 import { rotasPlanos } from "./rotas/planos.js";
 import { criarArmazenamento } from "./armazenamento.js";
 
-export function criarApp({ pool, config, limiteTentativas, armazenamento = criarArmazenamento(config.arquivosPasta) } = {}) {
+export function criarApp({ pool, config, limiteTentativas, fetchGemini, armazenamento = criarArmazenamento(config.arquivosPasta) } = {}) {
   const app = express();
   app.disable("x-powered-by"); // não anuncia qual servidor é
 
@@ -38,12 +39,15 @@ export function criarApp({ pool, config, limiteTentativas, armazenamento = criar
   // Arquivos (fotos, vídeos) não passam por aqui.
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
+  // Respostas pessoais e permissões não devem sobreviver no cache depois de sair da família/conta.
+  app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
   app.use(carregarSessao(pool, config));
 
   app.use("/api/saude", rotasSaude(pool));
   app.use("/api/auth", rotasAuth(pool, config, { limiteTentativas }));
   app.use("/api/conta", rotasConta(pool, config, { limiteTentativas }));
   app.use("/api/planos", rotasPlanos(pool));
+  app.use("/api/ia", rotasIaChat(pool, config, { fetchImpl: fetchGemini }));
   app.use("/api", rotasMemorias(pool, armazenamento));
   app.use("/api", rotasArquivos(pool, armazenamento));
   app.use("/api", rotasPessoas(pool));

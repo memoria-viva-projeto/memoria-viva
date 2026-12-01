@@ -96,7 +96,7 @@ function daDemo(m) {
     texto: "", relato: m.texto || "",
     foto: m.foto || null, alt: m.alt || "", arq: null, fotos: m.foto ? 1 : 0,
     pessoas: m.pessoas || [], autor: m.origem?.tipo === "familia" ? m.origem.por : CONTA.pessoa.id,
-    enviadaPor: m.origem?.tipo === "familia" ? m.origem.por : null, status: m.status, sugestaoIA: m.sugestaoIA || null,
+    enviadaPor: m.origem?.tipo === "familia" ? m.origem.por : null, visibilidade: m.visibilidade ?? "familia", status: m.status, sugestaoIA: m.sugestaoIA || null,
     emocionaram: m.emocionaram || [], pessoasConfirmadas: !!m.pessoasConfirmadas,
     em: Date.now() - (m.publicadaHaDias || 0) * dia, tempo: tempoDe(m, "demo"),
   };
@@ -109,7 +109,7 @@ export function daGuardada(m) {
   const x = {
     id: m.id, fonte: "guardada", m, tipo: m.tipo, titulo: tituloDe(m), quando: textoQuando(m), lugar: m.lugar || "",
     texto: m.descricao || "", relato: "", foto: null, alt: "", arq: capaDe(m), fotos,
-    pessoas: pessoasDe(m), autor: CONTA.pessoa.id, enviadaPor: null, status: "confirmada", sugestaoIA: null,
+    pessoas: pessoasDe(m), autor: CONTA.pessoa.id, enviadaPor: null, visibilidade: m.visibilidade ?? "so_eu", status: "confirmada", sugestaoIA: null,
     emocionaram: [], pessoasConfirmadas: !!m.pessoasConfirmadas, em: new Date(m.criadaEm).getTime(), tempo: tempoDe(m, "guardada"),
   };
   return { ...x, categorias: categoriasDe(x) };

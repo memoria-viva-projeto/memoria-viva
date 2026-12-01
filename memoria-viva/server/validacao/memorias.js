@@ -109,6 +109,7 @@ const base = {
   lugar: texto(150, "O lugar"),
   // a dona conta e já vale ("confirmada"), ou deixa para terminar depois ("rascunho").
   // "aguardando" é para o que a família manda: ainda não existe nesta etapa.
+  visibilidade: z.enum(["so_eu", "familia"], { error: "Escolha quem pode ver a memória." }).optional(),
   status: z.enum(["rascunho", "confirmada"], { error: "Situação inválida." }).default("confirmada"),
   etiquetas: etiquetasDeTempo,
   // quem aparece, pelo nome (a família ainda fica no navegador; ligar às pessoas da árvore vem depois)

@@ -40,8 +40,8 @@ export function tratarErros(err, req, res, _next) {
     return enviar(res, new ErroApi(413, "MUITO_GRANDE", "Os dados enviados são grandes demais."));
   }
 
-  // Erro inesperado. No log vai só o tipo e onde aconteceu: a mensagem do MySQL pode conter dados
-  // da pessoa (ex.: "Duplicate entry 'maria@...'"), e senha/conteúdo privado nunca vão para o log.
+  // Erro inesperado. No log vai só o tipo e onde aconteceu: a mensagem do PostgreSQL pode conter dados
+  // da pessoa (ex.: "chave duplicada de e-mail"), e senha/conteúdo privado nunca vão para o log.
   const onde = (err?.stack || "").split("\n").slice(1, 4).map((l) => l.trim()).join(" | ");
   console.error(`[erro] ${req.method} ${req.baseUrl}${req.path} → ${err?.code || err?.name || "Erro"} ${onde}`);
   return enviar(res, new ErroApi(500, "ERRO_INTERNO", "Algo deu errado do nosso lado. Tente de novo em instantes."));

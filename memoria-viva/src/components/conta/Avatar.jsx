@@ -23,8 +23,8 @@ const FORMAS = [
 const forma = (id) => FORMAS[[...id].reduce((s, c) => s + c.charCodeAt(0), 0) % FORMAS.length];
 
 /** Avatar de uma pessoa (id da família, "maria" ou um nome sem cadastro). forma="quadrada": foto de álbum (árvore). */
-export default function Avatar({ id, tam = 48, forma: formato }) {
-  const p = pessoa(id);
+export default function Avatar({ id, tam = 48, forma: formato, dadosPessoa }) {
+  const p = dadosPessoa || pessoa(id);
   const guardada = useArquivo(p.fotoArq, true); // foto de familiar guardada no navegador
   const estilo = { width: tam, height: tam, borderRadius: formato === "quadrada" ? 3 : forma(id), fontSize: Math.round(tam * 0.42) };
   if (guardada) return <img className="av-blob" src={guardada.url} alt="" style={estilo} />;
@@ -32,7 +32,7 @@ export default function Avatar({ id, tam = 48, forma: formato }) {
   const [fundo, letra] = CORES[p.cor] || CORES.linho;
   return (
     <span className="av-blob" aria-hidden="true" style={{ ...estilo, background: fundo, color: letra }}>
-      {p.nome.charAt(0)}
+      {(p.nome || p.nomeCompleto || "?").charAt(0)}
     </span>
   );
 }

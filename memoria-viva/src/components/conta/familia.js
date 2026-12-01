@@ -227,7 +227,7 @@ export function parentesco(f, id) {
 
 /** Nome para mostrar; sem nome, o parentesco ("Sua mãe — nome a contar"). */
 export function nomeDe(f, id) {
-  if (id === EU) return CONTA.pessoa.nome;
+  if (id === EU) return f.eu?.nome || CONTA.pessoa.nome;
   const p = f.pessoas.find((q) => q.id === id);
   if (!p) return id;
   return p.nome || p.nomeCompleto || `${parentesco(f, id)} (nome a contar)`;

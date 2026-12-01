@@ -113,6 +113,12 @@ export async function apagarDeVez(conn, idUsuario) {
   // 5. as famílias
   await emLista(conn, "DELETE FROM familia WHERE id_familia IN (?)", F);
 
+  // Apaga as interações feitas pela conta em famílias ainda vinculadas a ela.
+  const vinculadas = await ids(conn, "SELECT id_pessoa AS id FROM pessoa WHERE id_usuario = ?", [idUsuario]);
+  for (const tabela of ["comentario", "reacao", "presenca_memoria", "denuncia_memoria"]) {
+    await emLista(conn, `DELETE FROM ${tabela} WHERE id_pessoa IN (?)`, vinculadas);
+  }
+
   // 6. nas famílias de outras pessoas: continua na árvore, mas sem conta (e sem papel de conta)
   await conn.execute("UPDATE pessoa SET id_usuario = NULL, papel = NULL WHERE id_usuario = ?", [idUsuario]);
 

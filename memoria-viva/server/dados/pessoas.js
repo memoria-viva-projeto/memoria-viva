@@ -96,7 +96,7 @@ export async function criar(db, { idFamilia, dados }) {
   if (dados.favoritos) Object.assign(valores, favoritosEmColunas(dados.favoritos));
   const cols = Object.keys(valores); // nomes vindos só da lista fixa acima
   const [r] = await db.execute(
-    `INSERT INTO pessoa (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,
+    `INSERT INTO pessoa (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")}) RETURNING id_pessoa AS id`,
     cols.map((c) => valores[c]),
   );
   if (dados.gostos) await trocarGostos(db, r.insertId, dados.gostos);
@@ -124,12 +124,12 @@ export async function mudar(db, atual, dados) {
 
 async function trocarGostos(db, idPessoa, gostos) {
   await db.execute("DELETE FROM pessoa_gosto WHERE id_pessoa = ?", [idPessoa]);
-  for (const g of gostos) await db.execute("INSERT INTO pessoa_gosto (id_pessoa, gosto) VALUES (?, ?)", [idPessoa, g]);
+  for (const g of gostos) await db.execute("INSERT INTO pessoa_gosto (id_pessoa, gosto) VALUES (?, ?) RETURNING id_pessoa_gosto AS id", [idPessoa, g]);
 }
 
 /** Tira da árvore: a pessoa continua no banco (e nas memórias em que aparece); só os laços dela são desfeitos. */
 export async function tirarDaArvore(db, idPessoa) {
-  await db.execute("UPDATE pessoa SET removida_em = UTC_TIMESTAMP() WHERE id_pessoa = ? AND removida_em IS NULL", [idPessoa]);
+  await db.execute("UPDATE pessoa SET removida_em = CURRENT_TIMESTAMP WHERE id_pessoa = ? AND removida_em IS NULL", [idPessoa]);
   await db.execute("DELETE FROM laco WHERE id_de = ? OR id_para = ?", [idPessoa, idPessoa]);
 }
 
@@ -148,7 +148,7 @@ export async function ambasNaFamilia(db, { idFamilia, de, para }) {
 export async function criarLaco(db, { idFamilia, l }) {
   await db.execute("DELETE FROM laco WHERE (id_de = ? AND id_para = ?) OR (id_de = ? AND id_para = ?)", [l.de, l.para, l.para, l.de]);
   const [r] = await db.execute(
-    "INSERT INTO laco (id_familia, tipo, id_de, id_para, modo, rotulo, rotulo_volta) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO laco (id_familia, tipo, id_de, id_para, modo, rotulo, rotulo_volta) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id_laco AS id",
     [idFamilia, l.tipo, l.de, l.para, l.modo, l.rotulo, l.rotuloVolta],
   );
   return r.insertId;

@@ -8,7 +8,8 @@ import { TileGuardada } from "./CartaoGuardada.jsx";
 import { Link, ROTAS } from "./rotas.jsx";
 import FaixaAzulejos from "../FaixaAzulejos.jsx";
 import { PARES_URUCUM_ANIL } from "../../azulejaria.js";
-import { azulejoDaFamilia } from "../../dados/conta.js";
+import FeedFamilia from "./FeedFamilia.jsx";
+import { azulejoDaFamilia, sessao } from "../../dados/conta.js";
 import { planoDeFamilia } from "./planos.js";
 
 function saudacao() {
@@ -39,6 +40,7 @@ function PrimeirosPassos({ total, perfil }) {
   const guardou = total > 0;
   const contou = Boolean(perfil.bio?.trim());
   const familia = planoDeFamilia();
+  const convidado = sessao.familias.some(f => f.papel !== "dona");
   const feitos = [guardou, contou].filter(Boolean).length;
   return (
     <section className="pp" aria-labelledby="pp-t">
@@ -66,15 +68,15 @@ function PrimeirosPassos({ total, perfil }) {
           <p>{contou ? "Sua apresentação já está no perfil." : "Algumas palavras sobre você, para a família conhecer a sua história."}</p>
           {!contou && <div className="pp-acoes"><Link className="btn btn-s" para={`${ROTAS.editar}?passo=apresentacao`}><Icone nome="corrigir" />Escrever no perfil</Link></div>}
         </Passo>
-        <Passo n={3} feito={false} titulo="Chame a família">
-          {familia ? (
+        <Passo n={3} feito={convidado} titulo={convidado ? "Você faz parte de uma família" : "Chame a família"}>
+          {convidado ? <p>Veja as memórias compartilhadas no <Link className="btn-l" para={ROTAS.historia+"?aba=feed"}>feed da família</Link>.</p> : familia ? (
             <>
-              <p>Quem você convidar vê o acervo e a árvore, e comenta no feed da família.</p>
+              <p>Quem você convidar vê a árvore e as memórias compartilhadas. As memórias privadas ficam só com você.</p>
               <div className="pp-acoes"><Link className="btn btn-s" para={ROTAS.familia}><Icone nome="convidar" />Convidar a família</Link></div>
             </>
           ) : (
             <>
-              <p>Convidar a família e o feed com os comentários de todos fazem parte dos planos Família.</p>
+              <p>Convidar a família e o feed de memórias compartilhadas fazem parte dos planos Família.</p>
               <div className="pp-acoes"><Link className="btn btn-s" para={ROTAS.planos}><Icone nome="cadeado" />Ver os planos Família</Link></div>
             </>
           )}
@@ -126,7 +128,7 @@ function Previa({ memorias, guardadas }) {
  * Início: só o essencial, nesta ordem —
  * saudação → pergunta do dia → o que espera por você → guardar → prévia da história.
  */
-export default function Inicio({ memorias, guardadas, carregou, perfil, onVer, onAviso }) {
+export default function Inicio({ real, memorias, guardadas, carregou, perfil, onVer, onAviso }) {
   const gradeRef = useRef(null);
   const painel = { get current() { return gradeRef.current?.querySelector(".c-lateral"); } };
   // a pergunta do dia precisa de fotos confirmadas; sem elas, o começo vira "primeiros passos"
@@ -139,6 +141,7 @@ export default function Inicio({ memorias, guardadas, carregou, perfil, onVer, o
           <p className="mao sd-oi">{saudacao()}, {perfil.nome}!</p>
           <h1 className="sd-titulo" tabIndex={-1}>Qual lembrança vem hoje?</h1>
         </div>
+        {real && (planoDeFamilia() || sessao.familias.some(f=>f.papel!=="dona")) && <FeedFamilia />}
         {temPergunta ? <PerguntaDoDia memorias={memorias} onAviso={onAviso} /> : <PrimeirosPassos total={total} perfil={perfil} />}
         {/* sem nada guardado, o passo 1 já oferece foto e álbum: aqui não repete, e a história vazia não aparece */}
         {total > 0 && <Guardar />}

@@ -11,7 +11,7 @@ const SQL_PODE_VER = `(
              WHERE dona.id_familia = a.id_familia AND dona.papel = 'dona' AND dona.removida_em IS NULL AND dona.id_usuario = ?)
     OR EXISTS (SELECT 1 FROM memoria m
                  JOIN pessoa eu ON eu.id_familia = m.id_familia AND eu.removida_em IS NULL AND eu.id_usuario = ?
-                                AND (eu.papel = 'dona' OR m.status <> 'rascunho')
+                                AND (eu.papel = 'dona' OR (m.status = 'confirmada' AND m.visibilidade = 'familia'))
                 WHERE m.id_capa = a.id_arquivo
                    OR EXISTS (SELECT 1 FROM item_memoria it WHERE it.id_memoria = m.id_memoria AND it.id_arquivo = a.id_arquivo))
   )`;
@@ -81,7 +81,7 @@ export async function espaco(db, idFamilia) {
 export async function criar(db, a) {
   const [r] = await db.execute(
     `INSERT INTO arquivo (id_familia, tipo, subpasta, nome_arquivo, mime, tamanho_bytes, largura, altura, nome_original, enviado_por)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id_arquivo AS id`,
     [a.idFamilia, a.tipo, a.subpasta, a.nome, a.mime, a.tamanho, a.largura, a.altura, a.nomeOriginal, a.enviadoPor],
   );
   return r.insertId;
@@ -112,7 +112,7 @@ export async function apagarSemUso(db, ids) {
 /** Faxina: arquivos enviados há mais de `horas` horas que nenhuma memória nem pessoa usa (envio abandonado). */
 export async function sobras(db, horas) {
   const [l] = await db.execute(
-    `SELECT a.id_arquivo FROM arquivo a WHERE a.criado_em < UTC_TIMESTAMP() - INTERVAL ? HOUR AND NOT ${SQL_EM_USO} LIMIT 500`,
+    `SELECT a.id_arquivo FROM arquivo a WHERE a.criado_em < CURRENT_TIMESTAMP - (?::integer * INTERVAL '1 hour') AND NOT ${SQL_EM_USO} LIMIT 500`,
     [horas],
   );
   return l.map((a) => a.id_arquivo);

@@ -48,6 +48,7 @@ export async function criar(pool, { idUsuario, idFamilia, dados }) {
       capa: dados.capa ?? null,
       enviadaPor: idPessoa, // nesta etapa quem envia é sempre a própria dona
       status: dados.status,
+      visibilidade: dados.visibilidade ?? "so_eu",
     });
     await memorias.criarEtiquetas(conn, id, dados.etiquetas);
     await memorias.criarPessoas(conn, id, dados.pessoas);
@@ -64,7 +65,7 @@ export async function listar(pool, { idUsuario, idFamilia, limite, antesDe }) {
   const temMais = linhas.length > limite;
   const pagina = linhas.slice(0, limite);
   return {
-    memorias: await completas(pool, pagina), // cada memória já vem inteira: a tela não precisa abrir uma por uma
+    memorias: (await completas(pool, pagina)).map((m,k) => ({ ...m, minhaPublicacao: pagina[k].autor_usuario === idUsuario })), // cada memória já vem inteira: a tela não precisa abrir uma por uma
     // para pedir a próxima página: ?antesDe=<este número>
     proxima: temMais ? pagina[pagina.length - 1].id_memoria : null,
   };
@@ -78,7 +79,7 @@ export async function linha(pool, { idUsuario, idFamilia, limite, depois, filtro
   const eu = await memorias.papelNaFamilia(pool, { idFamilia, idUsuario });
   if (!eu) throw familiaNaoEncontrada();
   const ponto = depois ? (([g, o, id]) => ({ grupo: Number(g), ordem: Number(o), id: Number(id) }))(depois.split(".")) : null;
-  const r = await memorias.linhaDaFamilia(pool, { idFamilia, limite, depois: ponto, filtros });
+  const r = await memorias.linhaDaFamilia(pool, { idFamilia, limite, depois: ponto, filtros, somenteCompartilhadas: eu.papel !== "dona" });
   const lista = await completas(pool, r.linhas);
   return {
     memorias: lista.map((m, k) => ({ ...m, semData: r.linhas[k].semData, anoNaLinha: r.linhas[k].anoNaLinha })),
@@ -87,14 +88,22 @@ export async function linha(pool, { idUsuario, idFamilia, limite, depois, filtro
   };
 }
 
+export async function feed(pool, { idUsuario, limite, antesDe, acervo, minhas }) {
+  const linhas = await memorias.listarFeed(pool, { idUsuario, limite, antesDe, acervo, minhas });
+  const pagina = linhas.slice(0, limite);
+  const completasDoFeed = await completas(pool, pagina);
+  return { memorias: completasDoFeed.map((m, k) => ({ ...m, familiaNome: pagina[k].familia_nome, minhaFamilia: pagina[k].minha_familia, minhaPublicacao: pagina[k].autor_usuario === idUsuario })),
+    proxima: linhas.length > limite ? pagina.at(-1).id_memoria : null };
+}
+
 export async function abrir(pool, { idUsuario, idMemoria }) {
   const m = await memorias.buscarSeMembro(pool, { idMemoria, idUsuario }); // ver: dona ou membro
   if (!m) throw memoriaNaoEncontrada();
-  return (await completas(pool, [m]))[0];
+  return { ...(await completas(pool, [m]))[0], minhaPublicacao: m.autor_usuario === idUsuario };
 }
 
 /** Linhas do banco → memórias no formato da API (mesmo formato no abrir, no listar e na linha da vida). */
-async function completas(db, linhas) {
+export async function completas(db, linhas) {
   const extra = await memorias.complementos(db, linhas);
   return linhas.map((m) => ({
     id: m.id_memoria,
@@ -105,6 +114,7 @@ async function completas(db, linhas) {
     data: dataDe(m, "data_"),
     lugar: m.lugar,
     status: m.status,
+    visibilidade: m.visibilidade,
     etiquetas: extra.get(m.id_memoria).etiquetas,
     pessoas: extra.get(m.id_memoria).pessoas,
     enviadaPor: { idPessoa: m.autor_id, nome: m.autor_nome ?? m.autor_nome_completo },
@@ -124,7 +134,8 @@ async function completas(db, linhas) {
  */
 export async function atualizar(pool, armazenamento, { idUsuario, idMemoria, dados }) {
   const { antes, depois } = await emTransacao(pool, async (conn) => {
-    if (!(await memorias.buscarSeDona(conn, { idMemoria, idUsuario }))) throw memoriaNaoEncontrada();
+    const dona = await memorias.buscarSeDona(conn, { idMemoria, idUsuario });
+    if (!dona || dona.autor_usuario !== idUsuario) throw memoriaNaoEncontrada();
     const atual = await memorias.travar(conn, idMemoria);
     if (!atual) throw memoriaNaoEncontrada();
     if (dados.versao != null && dados.versao !== atual.versao) {
@@ -145,7 +156,7 @@ export async function atualizar(pool, armazenamento, { idUsuario, idMemoria, dad
       if (!atuais.includes(capa)) throw invalido({ capa: "A capa precisa ser uma das fotos da memória." });
     }
 
-    await memorias.atualizarMemoria(conn, idMemoria, { ...dados, capa });
+    await memorias.atualizarMemoria(conn, idMemoria, { ...dados, capa, visibilidade: dados.visibilidade ?? atual.visibilidade });
     await memorias.limparConteudo(conn, idMemoria);
     await memorias.criarEtiquetas(conn, idMemoria, dados.etiquetas);
     await memorias.criarPessoas(conn, idMemoria, dados.pessoas);
@@ -165,7 +176,11 @@ export async function atualizar(pool, armazenamento, { idUsuario, idMemoria, dad
 export async function apagar(pool, armazenamento, { idUsuario, idMemoria }) {
   const deles = await emTransacao(pool, async (conn) => {
     // a checagem vai dentro da transação, junto com o apagar
-    if (!(await memorias.buscarSeDona(conn, { idMemoria, idUsuario }))) throw memoriaNaoEncontrada();
+    const dona = await memorias.buscarSeDona(conn, { idMemoria, idUsuario });
+    if (!dona) {
+      const m = await memorias.buscarSeMembro(conn, { idMemoria, idUsuario });
+      if (!m || m.autor_usuario !== idUsuario || m.visibilidade !== "familia") throw memoriaNaoEncontrada();
+    }
     return (await memorias.apagarMemoria(conn, idMemoria)) || [];
   });
   // a memória já saiu do banco; se apagar do disco falhar aqui, a faxina apaga depois

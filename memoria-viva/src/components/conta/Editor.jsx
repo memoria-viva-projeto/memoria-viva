@@ -6,6 +6,8 @@ import { useArquivos } from "./arquivos.jsx";
 import { PASSOS_ALBUM, PASSOS_FOTO, VitrineFotos } from "./EditorFotos.jsx";
 import { Navegar, ROTAS } from "./rotas.jsx";
 import { confete } from "./efeitos.js";
+import { useAcervos } from "./Acervos.jsx";
+import { SelecionarFamilias, publicarEmFamilias } from "./PublicarEmFamilias.jsx";
 import { pessoa } from "../../dados/conta.js";
 import {
   TIPOS, apagarRascunho, lerRascunho, limparArquivos, novaChave, novaMemoria, pedirPermanencia, resumo,
@@ -77,6 +79,9 @@ function Pronto({ m, onGuardar, guardando, envio, onEditar }) {
  */
 export default function Editor({ tipo, editarId, guardadas, carregou, onGuardada, onAviso }) {
   const ir = useContext(Navegar);
+  const {dados: acervos, erro: erroAcervos}=useAcervos();
+  const [destinoInicial]=useState(()=>Number(new URLSearchParams(window.location.search).get("familia"))||null);
+  const [destinos,setDestinos]=useState(()=>destinoInicial?[destinoInicial]:[]);
   const [chave] = useState(() => (editarId ? `editar-${editarId}` : new URLSearchParams(window.location.search).get("rascunho") || novaChave()));
   const passos = [...PASSOS[tipo], FINAL];
   const passoDaURL = () => Math.max(0, passos.findIndex((p) => p.id === new URLSearchParams(window.location.search).get("passo")));
@@ -104,6 +109,7 @@ export default function Editor({ tipo, editarId, guardadas, carregou, onGuardada
   // o endereço sempre aponta para este rascunho (recarregar a página volta para ele)
   const endereco = (n) => {
     const q = new URLSearchParams(editarId ? { editar: editarId } : { rascunho: chave });
+    if (destinoInicial) q.set("familia",String(destinoInicial));
     if (n > 0) q.set("passo", passos[n].id);
     return `${window.location.pathname}?${q}`;
   };
@@ -114,7 +120,7 @@ export default function Editor({ tipo, editarId, guardadas, carregou, onGuardada
     if (!carregou) return;
     lerRascunho(chave).then((r) => {
       const salva = editarId && guardadas.find((g) => g.id === editarId);
-      if (r) setM(r.m);
+      if (r) { if (Array.isArray(r.m.destinosFamilias)) setDestinos(r.m.destinosFamilias); setM({ ...r.m, visibilidade: r.m.visibilidade ?? (salva?.visibilidade || "so_eu") }); }
       else if (salva) setM(structuredClone(salva));
       else if (editarId) setFalhaBanco("Não encontramos esta memória neste aparelho.");
       else setM({ ...novaMemoria(tipo), id: chave.replace(/^novo-/, "mem-") });
@@ -124,8 +130,8 @@ export default function Editor({ tipo, editarId, guardadas, carregou, onGuardada
   useEffect(() => {
     if (!m || !mudou.current) return;
     setSalvo("salvando");
-    salvarRascunho(chave, m, passos[i].id).then(() => setSalvo("salvo")).catch(() => setSalvo("erro"));
-  }, [m, i]); // eslint-disable-line react-hooks/exhaustive-deps
+    salvarRascunho(chave, { ...m, destinosFamilias: destinos }, passos[i].id).then(() => setSalvo("salvo")).catch(() => setSalvo("erro"));
+  }, [m, i, destinos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a janela: modal de verdade (o resto da página fica inacessível enquanto ela está aberta)
   useLayoutEffect(() => {
@@ -183,13 +189,20 @@ export default function Editor({ tipo, editarId, guardadas, carregou, onGuardada
       const guardada = m.servidor ? await atualizarNoServidor(pronta)
         : noServidor ? await guardarNoServidor(pronta)
         : (await salvarMemoria(final), final);
-      await apagarRascunho(chave);
+      // A origem já está salva. Se o compartilhamento falhar, não repete o upload:
+      // abre a memória e oferece nova tentativa pelo painel de publicação.
+      let falhaPublicacao = null;
+      if (noServidor && destinos.length) {
+        try { await publicarEmFamilias(guardada,destinos); }
+        catch(e) { falhaPublicacao=e; }
+      }
+      await apagarRascunho(chave).catch(()=>{});
       limparArquivos();
       if (!noServidor) pedirPermanencia();
       confete(botao);
       onGuardada(guardada);
       ir(`${ROTAS.memoria}/${guardada.id}`);
-      onAviso(editarId ? "Pronto, as mudanças foram guardadas." : `“${tituloDe(guardada)}” foi guardada na sua história.`);
+      onAviso(falhaPublicacao ? `Memória guardada. Não foi publicada nas outras famílias: ${falhaPublicacao.message}. Tente novamente no painel da memória.` : destinos.length ? "Memória guardada e publicada nas famílias selecionadas." : editarId ? "Pronto, as mudanças foram guardadas." : `“${tituloDe(guardada)}” foi guardada na sua história.`);
     } catch (falha) {
       // nada foi dado como guardado: o rascunho continua inteiro neste aparelho para tentar de novo
       setEnvio(null);
@@ -243,6 +256,14 @@ export default function Editor({ tipo, editarId, guardadas, carregou, onGuardada
               <h1 id="cr-titulo" ref={titulo} tabIndex={-1} className="cr-h1">{editarId && i === 0 ? `Completar: ${tituloDe(m)}` : tituloPasso}</h1>
               {passo.dica && <p className="cr-dica">{passo.dica}</p>}
               {erro && <p className="ed-erro cr-erro" role="alert">{erro}</p>}
+              <fieldset className="mv-visibilidade" disabled={guardando}>
+                <legend>Quem pode ver esta memória?</legend>
+                <label><input type="radio" name="visibilidade" checked={(m.visibilidade ?? "so_eu") === "so_eu"} onChange={() => mudar({ visibilidade: "so_eu" })} /> <Icone nome="cadeado" tam={18} /> Original privada (só eu)</label>
+                <label><input type="radio" name="visibilidade" checked={m.visibilidade === "familia"} onChange={() => mudar({ visibilidade: "familia" })} /> <Icone nome="familia" tam={18} /> Minha família (feed)</label>
+                <p className="ed-dica">{m.visibilidade === "familia" ? "Quem tem acesso ao seu acervo familiar poderá ver esta memória. Ela aparece no feed dos planos Família." : "Esta memória não aparece no feed da família. Só você pode acessá-la pela sua conta."}</p>
+                {vaiAoServidor(tipo) && !editarId && <SelecionarFamilias dados={acervos} selecionadas={destinos} onChange={v=>{mudou.current=true;setDestinos(v);}}/>}
+                {destinoInicial && erroAcervos && <p className="ed-erro">{erroAcervos}</p>}
+              </fieldset>
               {ultimo
                 ? <Pronto m={m} onGuardar={guardar} guardando={guardando} envio={envio} onEditar={() => irPara(0)} />
                 : <passo.Corpo m={m} mudar={mudar} sugestoes={sugestoesPessoas(m, guardadas)} arquivos={arquivos} />}

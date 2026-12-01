@@ -39,7 +39,7 @@ export function FotoComPessoas({ it, alt }) {
  * Uma foto do álbum, grande: legenda, data, local, pessoas, observação, e as reações e comentários só dela
  * (separados dos do álbum). Setas do teclado passam de foto.
  */
-export function VerFoto({ x, k, onIr, guardados, onReagir, onComentar, onApagar }) {
+export function VerFoto({ x, k, onIr, guardados, onReagir, onComentar, onApagar, interacoesLocais = true, mostrarIA = true }) {
   const fotos = fotosDe(x.m);
   const it = fotos[k];
   const chave = chaveDaFoto(it);
@@ -67,16 +67,16 @@ export function VerFoto({ x, k, onIr, guardados, onReagir, onComentar, onApagar 
       {marcas.length > 0 && <p><b>Nesta foto:</b> {nomes(marcas)}</p>}
       {it.observacao && <p className="mv-texto">{it.observacao}</p>}
 
-      <div className="vf-reage">
+      {interacoesLocais && <div className="vf-reage">
         <Reacoes coms={coms} rotulo="Ações para esta foto" comentando={comentando} onComentar={() => setComentando((c) => !c)} onReagir={(t) => onReagir(t, chave)} />
         <Comentarios x={x} chave={chave} sobre="esta foto" coms={coms} aberto={comentando} onAbrir={() => setComentando(true)}
           onComentar={(t) => onComentar(t, chave)} onApagar={onApagar} />
-      </div>
-      <details className="mm-ctx">
+      </div>}
+      {mostrarIA && <details className="mm-ctx">
         <summary>O que a IA vai saber sobre esta foto</summary>
         <p className="ed-dica">Só esta foto e o que vale para o álbum todo. As outras fotos não entram.</p>
         <pre>{contextoDaFoto(x, chave, guardados).texto}</pre>
-      </details>
+      </details>}
 
       <div className="fe-nav">
         <button type="button" className="btn btn-s" disabled={k === 0} onClick={() => onIr(k - 1)}><Icone nome="voltar" />Anterior</button>

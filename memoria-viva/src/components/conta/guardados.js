@@ -276,7 +276,7 @@ export const TIPOS = {
 export const tipoValido = (m) => Boolean(m && TIPOS[m.tipo]);
 
 export const novaMemoria = (tipo) => ({
-  id: novoId("mem"), tipo, titulo: "", descricao: "", data: dataVazia(), lugar: "", pessoas: [], itens: [], capa: null, extra: {},
+  id: novoId("mem"), tipo, visibilidade: "so_eu", titulo: "", descricao: "", data: dataVazia(), lugar: "", pessoas: [], itens: [], capa: null, extra: {},
 });
 
 // legenda, data, lugar e observacao valem só para este arquivo; vazios = valem os do álbum

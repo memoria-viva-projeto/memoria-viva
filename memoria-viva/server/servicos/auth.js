@@ -28,11 +28,11 @@ export async function cadastrar(pool, config, dados) {
   let idUsuario;
   try {
     idUsuario = await emTransacao(pool, async (conn) => {
-      const plano = dados.idPlano
+      const plano = !dados.codigo && dados.idPlano
         ? await regrasPlano.planoValido(conn, dados.idPlano)
         : await planos.buscar(conn, await planos.idPorNome(conn, PLANO_INICIAL));
       if (!plano) throw new Error(`Plano "${PLANO_INICIAL}" não encontrado na tabela plano.`);
-      const ciclo = regrasPlano.cicloPara(plano, dados.ciclo);
+      const ciclo = regrasPlano.cicloPara(plano, dados.codigo ? undefined : dados.ciclo);
 
       const id = await usuarios.criar(conn, { nome: dados.nome, email: dados.email, senhaHash, idPlano: plano.id_plano, ciclo });
       const idFamilia = await familias.criarFamilia(conn, { nome: dados.familia, criadoPor: id });
@@ -44,7 +44,7 @@ export async function cadastrar(pool, config, dados) {
       return id;
     });
   } catch (e) {
-    if (e?.code === "ER_DUP_ENTRY") {
+    if (e?.code === "23505") {
       throw new ErroApi(409, "EMAIL_EM_USO", "Já existe uma conta com este e-mail. Entre com ela ou use outro e-mail.", {
         email: "Já existe uma conta com este e-mail.",
       });

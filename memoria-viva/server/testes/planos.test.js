@@ -142,7 +142,7 @@ describe.skipIf(!inject("temBanco"))("planos (com banco)", () => {
 
     it("rebaixar para o Grátis com 2 pessoas e 2 GB: troca, ninguém sai, nada é apagado, o resto fica parado", async () => {
       await pool.execute(
-        "INSERT INTO arquivo (id_familia, tipo, mime, tamanho_bytes, enviado_por) VALUES (?, 'foto', 'image/jpeg', ?, ?)",
+        "INSERT INTO arquivo (id_familia, tipo, mime, tamanho_bytes, enviado_por) VALUES (?, 'foto', 'image/jpeg', ?, ?) RETURNING id_arquivo AS id",
         [helena.idFamilia, 2 * 1024 ** 3, helena.idUsuario],
       );
       const r = await trocar(helena, "Grátis");

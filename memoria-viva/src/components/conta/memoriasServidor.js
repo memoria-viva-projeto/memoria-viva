@@ -18,7 +18,7 @@ const MB = 1024 * 1024;
 export const LIMITES = { foto: 20 * MB, miniatura: 2 * MB };
 
 /** Esta memória nova vai para o servidor? (conta com login) */
-export const vaiAoServidor = (tipo) => Boolean(sessao.idUsuario && sessao.idFamilia) && TIPOS_NO_SERVIDOR.includes(tipo);
+export const vaiAoServidor = (tipo) => Boolean(sessao.idUsuario) && TIPOS_NO_SERVIDOR.includes(tipo);
 
 // ---------- tela → servidor ----------
 
@@ -53,6 +53,7 @@ function corpoDa(m) {
     etiquetas: m.etiquetas || [],
     pessoas: (m.pessoas || []).map(nomeDe).filter(Boolean), // por enquanto, os nomes (ligar às pessoas da árvore é a tarefa A3)
     status: "confirmada",
+    visibilidade: m.visibilidade ?? "so_eu",
     itens: (m.itens || []).filter((it) => ehDoServidor(it.arq)).map(itemParaServidor),
     capa: m.capa && ehDoServidor(m.capa) ? numeroNoServidor(m.capa) : null,
   };
@@ -90,18 +91,18 @@ export async function subirArquivos(m, onProgresso = () => {}) {
       if (a.nome) q.set("nome", String(a.nome).slice(0, 255));
       const avisar = (enviados) => onProgresso({ feitos: k, total: arquivos.length, fracao: Math.min(1, (antes + enviados) / total) });
       avisar(0);
-      let r = await enviarArquivo(`/familias/${sessao.idFamilia}/arquivos?${q}`, a.blob, { onProgresso: avisar });
+      let r = await enviarArquivo(`/meu-acervo/arquivos?${q}`, a.blob, { onProgresso: avisar, conta: sessao.idUsuario });
       trocas.set(a.id, r.id);
       antes += a.blob.size;
       if (a.mini && a.mini.size <= LIMITES.miniatura) {
-        r = await enviarArquivo(`/arquivos/${r.id}/miniatura`, a.mini, { metodo: "PUT", onProgresso: avisar });
+        r = await enviarArquivo(`/arquivos/${r.id}/miniatura`, a.mini, { metodo: "PUT", onProgresso: avisar, conta: sessao.idUsuario });
         antes += a.mini.size;
       }
       lembrarDoServidor(`srv-arq-${r.id}`, r);
     }
   } catch (e) {
     // o que subiu e não vai ser usado: descarta agora (se não der, a faxina do servidor apaga em 24 h)
-    for (const n of trocas.values()) api(`/arquivos/${n}`, { metodo: "DELETE" }).catch(() => {});
+    for (const n of trocas.values()) api(`/arquivos/${n}`, { metodo: "DELETE", conta: sessao.idUsuario }).catch(() => {});
     throw e;
   }
   onProgresso({ feitos: arquivos.length, total: arquivos.length, fracao: 1 });
@@ -111,15 +112,15 @@ export async function subirArquivos(m, onProgresso = () => {}) {
 
 /** Guarda a memória no acervo da conta e devolve como as telas usam. */
 export async function guardarNoServidor(m) {
-  return daApi(await api(`/familias/${sessao.idFamilia}/memorias`, { corpo: corpoDa(m) }));
+  return daApi(await api("/meu-acervo/memorias", { corpo: corpoDa(m), conta: sessao.idUsuario }));
 }
 
 /** Edita uma memória do servidor (a memória inteira substitui a anterior). */
 export async function atualizarNoServidor(m) {
-  return daApi(await api(`/memorias/${m.servidor}`, { metodo: "PUT", corpo: corpoDa(m) }));
+  return daApi(await api(`/memorias/${m.servidor}`, { metodo: "PUT", corpo: corpoDa(m), conta: sessao.idUsuario }));
 }
 
-export const apagarNoServidor = (m) => api(`/memorias/${m.servidor}`, { metodo: "DELETE" });
+export const apagarNoServidor = (m) => api(`/memorias/${m.servidor}`, { metodo: "DELETE", conta: sessao.idUsuario });
 
 // ---------- servidor → tela ----------
 
@@ -151,6 +152,10 @@ export function daApi(r) {
   return {
     id: `srv-${r.id}`,
     servidor: r.id,
+    idFamilia: r.idFamilia,
+    familiaNome: r.familiaNome,
+    minhaFamilia: r.minhaFamilia,
+    minhaPublicacao: r.minhaPublicacao,
     versao: r.versao,
     tipo: r.tipo,
     titulo: texto(r.titulo),
@@ -167,6 +172,7 @@ export function daApi(r) {
     origem: { tipo: "maria" }, // contada pela dona da conta (o nome "maria" é o id interno de "você")
     autor: texto(r.enviadaPor?.nome), // quem guardou (aparece para quem vê a família de outra pessoa)
     status: r.status,
+    visibilidade: r.visibilidade ?? "familia",
   };
 }
 
@@ -174,13 +180,13 @@ export function daApi(r) {
  * Todas as memórias de um acervo no servidor, no formato das telas.
  * Sem idFamilia: o acervo da própria conta. Com idFamilia: uma família em que ela entrou pelo código.
  */
-export async function carregarDoServidor(idFamilia = sessao.idFamilia) {
-  if (!idFamilia) return [];
+export async function carregarDoServidor(idFamilia) {
+  const base = idFamilia == null ? "/meu-acervo" : `/familias/${idFamilia}`;
   // a lista já traz cada memória completa: uma chamada a cada 100 memórias
   const todas = [];
   let antesDe = null;
   do {
-    const pagina = await api(`/familias/${idFamilia}/memorias?limite=100${antesDe ? `&antesDe=${antesDe}` : ""}`);
+    const pagina = await api(`${base}/memorias?limite=100${antesDe ? `&antesDe=${antesDe}` : ""}`, { conta: sessao.idUsuario });
     todas.push(...pagina.memorias.filter((m) => TIPOS_NO_SERVIDOR.includes(m.tipo)));
     antesDe = pagina.proxima;
   } while (antesDe);
@@ -191,12 +197,13 @@ export async function carregarDoServidor(idFamilia = sessao.idFamilia) {
  * Uma página da linha da vida (memórias confirmadas, na ordem de quando aconteceram).
  * filtros: { tipo, ano, decada, de, ate, etiqueta, pessoa }. Devolve { memorias, total, proxima }.
  */
-export async function carregarLinha({ idFamilia = sessao.idFamilia, depois = null, limite = 30, filtros = {} } = {}) {
+export async function carregarLinha({ idFamilia, depois = null, limite = 30, filtros = {} } = {}) {
   const q = new URLSearchParams({ limite: String(limite) });
   if (depois) q.set("depois", depois);
   for (const [k, v] of Object.entries(filtros)) {
     for (const um of [].concat(v)) if (um !== "" && um != null) q.append(k, String(um)); // listas: ?etiqueta=a&etiqueta=b
   }
-  const r = await api(`/familias/${idFamilia}/linha?${q}`);
+  const base = idFamilia == null ? "/meu-acervo" : `/familias/${idFamilia}`;
+  const r = await api(`${base}/linha?${q}`, { conta: sessao.idUsuario });
   return { ...r, memorias: r.memorias.map((m) => ({ ...daApi(m), semData: m.semData, anoNaLinha: m.anoNaLinha })) };
 }

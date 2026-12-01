@@ -19,7 +19,7 @@ try {
   // mesma gravação da troca pela tela (servicos/planos.js): plano pago entra no ciclo mensal; Grátis fica sem ciclo
   const [[{ gratis }]] = await pool.execute("SELECT valor_mensal = 0 AS gratis FROM plano WHERE id_plano = ?", [plano.id_plano]);
   const [r] = await pool.execute(
-    "UPDATE usuario SET id_plano = ?, ciclo_plano = ?, plano_desde = UTC_TIMESTAMP() WHERE email = ?",
+    "UPDATE usuario SET id_plano = ?, ciclo_plano = ?, plano_desde = CURRENT_TIMESTAMP WHERE email = ?",
     [plano.id_plano, gratis ? null : "mensal", email.trim().toLowerCase()],
   );
   if (r.affectedRows === 0) throw new Error(`Nenhuma conta com o e-mail ${email}.`);

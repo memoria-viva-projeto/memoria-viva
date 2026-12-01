@@ -25,12 +25,13 @@ function sessaoEncerrada() {
  * enviarArquivo("/familias/3/arquivos?tipo=foto", blob, { onProgresso: (enviados, total) => ... }) → JSON da resposta.
  * Usa XMLHttpRequest porque o fetch ainda não informa o andamento do envio.
  */
-export function enviarArquivo(caminho, blob, { metodo = "POST", onProgresso } = {}) {
+export function enviarArquivo(caminho, blob, { metodo = "POST", onProgresso, conta } = {}) {
   return new Promise((ok, falhou) => {
     const x = new XMLHttpRequest();
     x.open(metodo, `/api${caminho}`);
     x.withCredentials = true;
     x.setRequestHeader("Content-Type", blob.type || "application/octet-stream");
+    if (conta != null) x.setRequestHeader("X-MV-Conta", String(conta));
     if (onProgresso) x.upload.onprogress = (e) => e.lengthComputable && onProgresso(e.loaded, e.total);
     x.onerror = () => falhou(new ErroDaApi(0, "SEM_CONEXAO", "O envio parou no meio. Confira sua internet e tente de novo."));
     x.onabort = () => falhou(new ErroDaApi(0, "CANCELADO", "O envio foi cancelado."));
@@ -47,13 +48,13 @@ export function enviarArquivo(caminho, blob, { metodo = "POST", onProgresso } = 
 }
 
 /** api("/auth/entrar", { corpo: { email, senha } }) → resposta em JSON, ou lança ErroDaApi. */
-export async function api(caminho, { metodo, corpo } = {}) {
+export async function api(caminho, { metodo, corpo, conta } = {}) {
   let r;
   try {
     r = await fetch(`/api${caminho}`, {
       method: metodo || (corpo ? "POST" : "GET"),
       credentials: "same-origin",
-      headers: corpo ? { "Content-Type": "application/json" } : undefined,
+      headers: { ...(corpo ? { "Content-Type": "application/json" } : {}), ...(conta != null ? { "X-MV-Conta": String(conta) } : {}) },
       body: corpo ? JSON.stringify(corpo) : undefined,
     });
   } catch {

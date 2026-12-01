@@ -34,7 +34,7 @@ export async function daConta(db, idUsuario) {
 /** Troca o plano da conta (simulação: não há cobrança). Devolve true se a conta existe. */
 export async function mudarDaConta(db, { idUsuario, idPlano, ciclo }) {
   const [r] = await db.execute(
-    "UPDATE usuario SET id_plano = ?, ciclo_plano = ?, plano_desde = UTC_TIMESTAMP() WHERE id_usuario = ?",
+    "UPDATE usuario SET id_plano = ?, ciclo_plano = ?, plano_desde = CURRENT_TIMESTAMP WHERE id_usuario = ?",
     [idPlano, ciclo, idUsuario],
   );
   return r.affectedRows > 0;
@@ -47,14 +47,14 @@ export async function mudarDaConta(db, { idUsuario, idPlano, ciclo }) {
 export async function acervosDaConta(db, idUsuario) {
   const [linhas] = await db.execute(
     `SELECT f.id_familia, f.nome, eu.papel,
-            dona.id_usuario AS id_dona, dona.nome AS nome_dona, pl.nome AS plano_dona
+            dona.id_usuario AS id_dona, dona.nome AS nome_dona, pl.nome AS plano_dona, pl.id_plano AS id_plano_dona, pl.creditos_ia_mes
        FROM pessoa eu
        JOIN familia f      ON f.id_familia = eu.id_familia
        JOIN pessoa dona    ON dona.id_familia = f.id_familia AND dona.papel = 'dona' AND dona.removida_em IS NULL
        JOIN usuario dona_u ON dona_u.id_usuario = dona.id_usuario
        JOIN plano pl       ON pl.id_plano = dona_u.id_plano
       WHERE eu.id_usuario = ? AND eu.removida_em IS NULL
-      ORDER BY eu.papel = 'dona' DESC, f.id_familia`,
+      ORDER BY eu.papel = 'dona' DESC NULLS LAST, f.id_familia`,
     [idUsuario],
   );
   return linhas;

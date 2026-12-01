@@ -18,6 +18,7 @@ import Ajuda from "./Ajuda.jsx";
 import GuardarInicio from "./GuardarInicio.jsx";
 import Editor from "./Editor.jsx";
 import Memoria from "./Memoria.jsx";
+import MemoriaServidor from "./MemoriaServidor.jsx";
 import Conversar from "./Conversar.jsx";
 import MinhaArvore from "./MinhaArvore.jsx";
 import Planos from "./Planos.jsx";
@@ -27,6 +28,7 @@ import { apagarComentario, guardarComentario, listarComentarios, novoComentario 
 import { ArvorePagina, FamiliaInicio, Familiar } from "./Familia.jsx";
 import CadastroFamiliar from "./CadastroFamiliar.jsx";
 import ConvitesDaFamilia from "./Convites.jsx";
+import Acervos from "./Acervos.jsx";
 import FamiliaMembro from "./FamiliaMembro.jsx";
 import Rostos from "./Rostos.jsx";
 import { aplicarNaConta, carregarFamilia, salvarFamilia } from "./familia.js";
@@ -39,7 +41,7 @@ import { PROXIMA_ETAPA, lerAjustes, salvarAjustes, aplicarAjustes, lerPerfil, sa
 // O perfil editado (salvo no navegador) vale para a conta toda, inclusive os avatares de "Você".
 Object.assign(CONTA.pessoa, lerPerfil());
 
-const TITULOS = { [ROTAS.inicio]: "Início", [ROTAS.historia]: "Sua história", [ROTAS.perfil]: "Seu perfil", [ROTAS.editar]: "Editar perfil", [ROTAS.guardar]: "Guardar", [ROTAS.conversar]: "Conversar", [ROTAS.arvore]: "Minha árvore", [ROTAS.planos]: "Planos" };
+const TITULOS = { [ROTAS.inicio]: "Início", [ROTAS.acervos]: "Meus acervos", [ROTAS.historia]: "Sua história", [ROTAS.perfil]: "Seu perfil", [ROTAS.editar]: "Editar perfil", [ROTAS.guardar]: "Guardar", [ROTAS.conversar]: "Conversar", [ROTAS.arvore]: "Minha árvore", [ROTAS.planos]: "Planos" };
 // "/conta/guardar/album" → ["guardar", "album"]; "/conta/memoria/<id>" → ["memoria", id]
 const partes = (r) => r.split("/").slice(2);
 const titulo = (r) => {
@@ -360,16 +362,22 @@ function ContaAberta({ real, ajustesConta }) {
   };
 
   // encerra a sessão no servidor e volta para a entrada (mesmo sem resposta, sai da conta na tela)
-  const sair = () => api("/auth/sair", { metodo: "POST" }).catch(() => {}).finally(() => { marcarLogin(false); window.location.href = "/entrar"; });
+  const sair = async () => {
+    if (!real) { window.location.href = "/entrar"; return; }
+    try { await api("/auth/sair", { metodo: "POST" }); marcarLogin(false); window.location.href = "/entrar"; }
+    catch { avisar("Não foi possível encerrar sua sessão. Confira a conexão e tente novamente."); }
+  };
 
   const [secao, sub, acao, quarto] = partes(rota);
+  const minhasGuardadas = guardadas.filter(m=>m.minhaPublicacao!==false);
   let tela;
-  if (rota === ROTAS.guardar) tela = <GuardarInicio bancoOk={bancoOk} />;
+  if (rota === ROTAS.acervos) tela = <Acervos ir={ir} real={real} />;
+  else if (rota === ROTAS.guardar) tela = <GuardarInicio bancoOk={bancoOk} />;
   else if (secao === "guardar" && TIPOS[sub]) {
     tela = <Editor tipo={sub} editarId={new URLSearchParams(window.location.search).get("editar")} guardadas={guardadas} carregou={carregou} onGuardada={guardada} onAviso={avisar} />;
   } else if (secao === "familias" && sub) {
     // família de outra pessoa, em que a conta entrou pelo código: só para ver
-    tela = <FamiliaMembro idFamilia={sub} idMemoria={acao === "memoria" ? quarto : null} />;
+    tela = <FamiliaMembro ir={ir} onAviso={avisar} idFamilia={sub} idMemoria={acao === "memoria" ? quarto : null} />;
   } else if (secao === "familia" && !familia) {
     tela = (
       <div className="c-wrap fm">
@@ -384,26 +392,28 @@ function ContaAberta({ real, ajustesConta }) {
       </div>
     );
   }
-  else if (secao === "familia" && !sub) tela = <FamiliaInicio f={familia}>{real && <ConvitesDaFamilia ir={ir} />}</FamiliaInicio>;
+  else if (secao === "familia" && !sub) tela = <FamiliaInicio f={familia}><ConvitesDaFamilia ir={ir} demonstracao={!real} /></FamiliaInicio>;
   else if (secao === "familia" && sub === "arvore") tela = <ArvorePagina f={familia} />;
   else if (secao === "familia" && sub === "rostos") tela = <Rostos f={familia} guardadas={guardadas} memorias={memorias} onMudar={mudarFamilia} />;
   else if (secao === "familia" && (sub === "novo" || acao === "editar")) {
     tela = <CadastroFamiliar f={familia} id={sub === "novo" ? null : idAtual(sub)} onSair={() => window.history.back()}
       onSalvar={(f, msg, id) => { mudarFamilia(f, real ? msg : null); ir(`${ROTAS.familia}/${id}`); if (!real) avisar(msg); }} />;
   } else if (secao === "familia") tela = <Familiar f={familia} id={idAtual(sub)} guardadas={guardadas} memorias={memorias} onMudar={mudarFamilia} ir={ir} />;
-  else if (secao === "memoria" && sub) tela = <Memoria id={sub} guardadas={guardadas} carregou={carregou} falhaServidor={falhaServidor} onApagada={apagada}
-    comentarios={comentarios} onComentar={comentar} onReagir={reagir} onApagarComentario={apagarComentarioGuardado} />;
-  else if (rota === ROTAS.conversar) tela = <Conversar memorias={memorias} guardadas={guardadas} carregou={carregou} perfil={perfil} onAbrirAjuda={() => setAjudaAberta(true)} />;
-  else if (rota === ROTAS.arvore) tela = <MinhaArvore memorias={memorias} guardadas={guardadas} carregou={carregou} />;
+  else if (secao === "memoria" && sub) {
+    const TelaMemoria = real && sub.startsWith("srv-") ? MemoriaServidor : Memoria;
+    tela = <TelaMemoria id={sub} guardadas={guardadas} carregou={carregou} falhaServidor={falhaServidor} onApagada={apagada}
+    comentarios={comentarios} onComentar={comentar} onReagir={reagir} onApagarComentario={apagarComentarioGuardado} />; }
+  else if (rota === ROTAS.conversar) tela = <Conversar memorias={memorias} guardadas={minhasGuardadas} carregou={carregou} perfil={perfil} apiAtiva={real} onAbrirAjuda={() => setAjudaAberta(true)} />;
+  else if (rota === ROTAS.arvore) tela = <MinhaArvore memorias={memorias} guardadas={minhasGuardadas} carregou={carregou} />;
   else if (rota === ROTAS.planos) tela = <Planos real={real} perfil={perfil} onAviso={avisar} />;
-  else if (rota === ROTAS.perfil) tela = <Perfil perfil={perfil} familia={familia} memorias={memorias} real={real} onAviso={avisar} onAbrirAjustes={() => setAjustesAberto(true)} onSair={real ? sair : undefined} />;
+  else if (rota === ROTAS.perfil) tela = <Perfil perfil={perfil} familia={familia} memorias={memorias} real={real} onAviso={avisar} onAbrirAjustes={() => setAjustesAberto(true)} onSair={sair} />;
   else if (rota === ROTAS.editar) tela = <EditarPerfil perfil={perfil} onGuardar={guardarPerfil} onSair={sairDaEdicao} />;
   else if (rota === ROTAS.historia) tela = (
-    <Historia memorias={memorias} guardadas={guardadas} comentarios={comentarios} onComentar={comentar} onReagir={reagir} onApagarComentario={apagarComentarioGuardado}
+    <Historia real={real} memorias={memorias} guardadas={minhasGuardadas} comentarios={comentarios} onComentar={comentar} onReagir={reagir} onApagarComentario={apagarComentarioGuardado}
       onConfirmar={confirmar} onMudarMemoria={mudarMemoria} onGuardada={guardada} onAviso={avisar}
       onExcluir={excluir} onEditarDemo={editarDemo} />
   );
-  else tela = <Inicio memorias={memorias} guardadas={guardadas} carregou={carregou} perfil={perfil} onVer={ver} onAviso={avisar} />;
+  else tela = <Inicio real={real} memorias={memorias} guardadas={minhasGuardadas} carregou={carregou} perfil={perfil} onVer={ver} onAviso={avisar} />;
   return (
     <Navegar.Provider value={ir}>
       <div className="conta">
@@ -411,7 +421,7 @@ function ContaAberta({ real, ajustesConta }) {
 
         <div className={`c-casca${recolhida ? " c-recolhida" : ""}`}>
           <Navegacao rota={rota} perfil={perfil} onAviso={avisar} onAbrirAjuda={() => setAjudaAberta(true)} onAbrirAjustes={() => setAjustesAberto(true)}
-            onSair={real ? sair : undefined} recolhida={recolhida} onAlternar={alternarMenu} />
+            onSair={sair} recolhida={recolhida} onAlternar={alternarMenu} />
 
           <div className="c-pagina">
             <main id="conteudo" key={`${rota}-${visita}`}>{tela}</main>
@@ -442,7 +452,7 @@ function ContaAberta({ real, ajustesConta }) {
           </div>
         )}
 
-        <Ajuda aberto={ajudaAberta} onFechar={() => setAjudaAberta(false)} onAbrirAjustes={() => setAjustesAberto(true)} onAviso={avisar} />
+        <Ajuda aberto={ajudaAberta} onFechar={() => setAjudaAberta(false)} onAbrirAjustes={() => setAjustesAberto(true)} />
         <Ajustes aberto={ajustesAberto} onFechar={() => setAjustesAberto(false)} ajustes={ajustes} onMudar={setAjustes} real={real} />
       </div>
     </Navegar.Provider>

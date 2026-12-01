@@ -1,177 +1,204 @@
-﻿tabela,coluna,tipo,chave_primaria,chave_estrangeira,referencia,aceita_nulo,unico,padrao,descricao
-plano,id_plano,int,sim,,,nao,,,
-plano,nome,varchar(30),,,,nao,,,Grátis; Individual; Família; Família Ampliada
-plano,valor_mensal,"decimal(10,2)",,,,nao,,,
-plano,valor_anual,"decimal(10,2)",,,,sim,,,Vazio = sem opção anual
-plano,armazenamento_gb,"decimal(10,2)",,,,nao,,,
-plano,creditos_ia_mes,int,,,,nao,,,
-plano,limite_membros,int,,,,sim,,,
-plano,ordem,tinyint,,,,nao,,0,Ordem na tela de planos (do menor para o maior)
-plano,descricao,varchar(160),,,,sim,,,Uma frase: para quem é o plano
-plano,recursos,json,,,,sim,,,Lista (texto) do que o plano libera hoje
-plano,em_breve,json,,,,sim,,,Lista (texto) de benefícios anunciados que ainda não existem no app
-usuario,id_usuario,int,sim,,,nao,,,
-usuario,nome,varchar(120),,,,nao,,,
-usuario,email,varchar(180),,,,nao,sim,,
-usuario,senha_hash,varchar(255),,,,nao,,,
-usuario,id_plano,int,,sim,plano.id_plano,nao,,,Plano escolhido no cadastro (sem escolha: Grátis); troca simulada em /api/conta/plano
-usuario,ciclo_plano,"enum('mensal','anual')",,,,sim,,,Vazio = plano sem cobrança (Grátis)
-usuario,plano_desde,datetime,,,,sim,,,Quando o plano atual começou (UTC)
-usuario,status,"enum('ativo','inativo','bloqueado')",,,,nao,,ativo,
-usuario,apagar_em,datetime,,,,sim,,,Pedido para apagar a conta: nesta data (UTC) ela é apagada de vez; vazio = sem pedido
-usuario,tamanho_texto,"enum('normal','grande','maior')",,,,nao,,normal,Ajustes de acessibilidade
-usuario,tema,"enum('auto','claro','escuro')",,,,nao,,auto,
-usuario,alto_contraste,boolean,,,,nao,,false,
-usuario,menos_movimento,boolean,,,,nao,,false,
-usuario,criado_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-familia,id_familia,int,sim,,,nao,,,
-familia,nome,varchar(60),,,,nao,,,Desenha os azulejos da capa
-familia,codigo_convite,varchar(16),,,,sim,sim,,Código de convite da família; vazio = convites desligados
-familia,codigo_criado_em,datetime,,,,sim,,,Quando o código atual foi gerado (UTC)
-familia,criado_por,int,,sim,usuario.id_usuario,nao,,,
-familia,criado_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-arquivo,id_arquivo,int,sim,,,nao,,,
-arquivo,id_familia,int,,sim,familia.id_familia,sim,,,Acervo dono do arquivo
-arquivo,tipo,enum('foto'),,,,nao,,,
-arquivo,subpasta,varchar(100),,,,sim,,,Pasta dentro do armazenamento; ex.: familias/7
-arquivo,nome_arquivo,varchar(64),,,,sim,sim,,Nome aleatório do arquivo dentro da subpasta
-arquivo,nome_miniatura,varchar(64),,,,sim,sim,,Nome da miniatura (JPEG); na mesma subpasta
-arquivo,mime,varchar(100),,,,sim,,,Tipo conferido pelo conteúdo (image/jpeg; image/png...)
-arquivo,tamanho_bytes,bigint,,,,sim,,,Tamanho do arquivo (soma no espaço do plano)
-arquivo,tamanho_miniatura,int,,,,sim,,,Tamanho da miniatura
-arquivo,largura,int,,,,sim,,,
-arquivo,altura,int,,,,sim,,,
-arquivo,nome_original,varchar(255),,,,sim,,,
-arquivo,enviado_por,int,,sim,usuario.id_usuario,nao,,,
-arquivo,criado_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-pessoa,id_pessoa,int,sim,,,nao,,,
-pessoa,id_familia,int,,sim,familia.id_familia,nao,,,
-pessoa,id_usuario,int,,sim,usuario.id_usuario,sim,,,Vazio = ainda sem conta
-pessoa,papel,"enum('dona','ajudante','familiar')",,,,sim,,,
-pessoa,nome,varchar(80),,,,sim,,,Como chamam
-pessoa,nome_completo,varchar(160),,,,sim,,,
-pessoa,genero,"enum('f','m')",,,,sim,,,Usado para escrever o parentesco
-pessoa,nasc_modo,"enum('dia','mes','ano','decada','periodo','naosei')",,,,sim,,,Nascimento
-pessoa,nasc_dia,tinyint,,,,sim,,,
-pessoa,nasc_mes,tinyint,,,,sim,,,
-pessoa,nasc_ano,smallint,,,,sim,,,
-pessoa,nasc_ano_fim,smallint,,,,sim,,,
-pessoa,nasc_aprox,boolean,,,,nao,,false,
-pessoa,fal_modo,"enum('dia','mes','ano','decada','periodo','naosei')",,,,sim,,,Falecimento
-pessoa,fal_dia,tinyint,,,,sim,,,
-pessoa,fal_mes,tinyint,,,,sim,,,
-pessoa,fal_ano,smallint,,,,sim,,,
-pessoa,fal_ano_fim,smallint,,,,sim,,,
-pessoa,fal_aprox,boolean,,,,nao,,false,
-pessoa,faleceu,boolean,,,,nao,,false,
-pessoa,id_foto,int,,sim,arquivo.id_arquivo,sim,,,
-pessoa,cidade_natal,varchar(120),,,,sim,,,
-pessoa,cidade_atual,varchar(120),,,,sim,,,
-pessoa,profissao,varchar(120),,,,sim,,,
-pessoa,origem,varchar(160),,,,sim,,,
-pessoa,bio,text,,,,sim,,,
-pessoa,comida_favorita,varchar(120),,,,sim,,,
-pessoa,musica_favorita,varchar(120),,,,sim,,,
-pessoa,lugar_favorito,varchar(120),,,,sim,,,
-pessoa,capa,varchar(40),,,,sim,,,
-pessoa,cor,varchar(20),,,,sim,,,
-pessoa,removida_em,datetime,,,,sim,,,Sai da árvore mas continua nas memórias
-pessoa,criada_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-laco,id_laco,int,sim,,,nao,,,
-laco,id_familia,int,,sim,familia.id_familia,nao,,,
-laco,tipo,"enum('pais','conjuge','irmaos','primos','cunhados','avos','tios','sogros','outro')",,,,nao,,,
-laco,id_de,int,,sim,pessoa.id_pessoa,nao,,,
-laco,id_para,int,,sim,pessoa.id_pessoa,nao,,,
-laco,modo,"enum('adotivo','criacao')",,,,sim,,,
-laco,rotulo,varchar(60),,,,sim,,,Só no tipo outro: madrinha
-laco,rotulo_volta,varchar(60),,,,sim,,,Só no tipo outro: afilhada
-convite,id_convite,int,sim,,,nao,,,
-convite,id_familia,int,,sim,familia.id_familia,nao,,,
-convite,id_pessoa,int,,sim,pessoa.id_pessoa,nao,,,Registro que passa a ser da conta nova
-convite,email,varchar(180),,,,nao,,,
-convite,token,char(64),,,,nao,sim,,
-convite,convidado_por,int,,sim,pessoa.id_pessoa,nao,,,
-convite,status,"enum('pendente','aceito','expirado','cancelado')",,,,nao,,pendente,
-convite,criado_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-convite,expira_em,datetime,,,,nao,,,
-pessoa_gosto,id_pessoa_gosto,int,sim,,,nao,,,
-pessoa_gosto,id_pessoa,int,,sim,pessoa.id_pessoa,nao,,,
-pessoa_gosto,gosto,varchar(80),,,,nao,,,"costura, cozinhar... ou texto livre"
-memoria,id_memoria,int,sim,,,nao,,,
-memoria,id_familia,int,,sim,familia.id_familia,nao,,,
-memoria,tipo,"enum('foto','album')",,,,nao,,,
-memoria,titulo,varchar(150),,,,sim,,,
-memoria,descricao,longtext,,,,sim,,,
-memoria,data_modo,"enum('dia','mes','ano','decada','periodo','naosei')",,,,sim,,,Como a pessoa lembra a data
-memoria,data_dia,tinyint,,,,sim,,,
-memoria,data_mes,tinyint,,,,sim,,,
-memoria,data_ano,smallint,,,,sim,,,Na década guarda o primeiro ano (1970)
-memoria,data_ano_fim,smallint,,,,sim,,,Só no modo período
-memoria,data_aprox,boolean,,,,nao,,false,Por volta de
-memoria,lugar,varchar(150),,,,sim,,,
-memoria,id_capa,int,,sim,arquivo.id_arquivo,sim,,,
-memoria,enviada_por,int,,sim,pessoa.id_pessoa,nao,,,
-memoria,status,"enum('rascunho','aguardando','confirmada')",,,,nao,,rascunho,
-memoria,passo_rascunho,varchar(40),,,,sim,,,
-memoria,confirmada_em,datetime,,,,sim,,,
-memoria,criada_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-memoria,atualizada_em,datetime,,,,sim,,,
-memoria,versao,int,,,,nao,,1,Sobe a cada edição (evita apagar a mudança de outra pessoa)
-item_memoria,id_item,int,sim,,,nao,,,
-item_memoria,id_memoria,int,,sim,memoria.id_memoria,nao,,,
-item_memoria,tipo,enum('foto'),,,,nao,,,
-item_memoria,anexo,boolean,,,,nao,,false,Vai junto (não é a foto principal)
-item_memoria,id_arquivo,int,,sim,arquivo.id_arquivo,sim,,,
-item_memoria,ordem,smallint,,,,nao,,0,
-item_memoria,legenda,varchar(255),,,,sim,,,
-item_memoria,data_modo,"enum('dia','mes','ano','decada','periodo','naosei')",,,,sim,,,Vazio = vale a da memória
-item_memoria,data_dia,tinyint,,,,sim,,,
-item_memoria,data_mes,tinyint,,,,sim,,,
-item_memoria,data_ano,smallint,,,,sim,,,Na década guarda o primeiro ano (1970)
-item_memoria,data_ano_fim,smallint,,,,sim,,,Só no modo período
-item_memoria,data_aprox,boolean,,,,nao,,false,Por volta de
-item_memoria,lugar,varchar(150),,,,sim,,,
-item_memoria,observacao,text,,,,sim,,,
-item_etiqueta,id_item,int,sim,sim,item_memoria.id_item,nao,,,
-item_etiqueta,etiqueta,varchar(40),sim,,,nao,,,Etiqueta de tempo de uma foto (Infância; Natal...)
-marcacao,id_marcacao,int,sim,,,nao,,,
-marcacao,id_item,int,,sim,item_memoria.id_item,nao,,,
-marcacao,id_pessoa,int,,sim,pessoa.id_pessoa,sim,,,Vazio = pessoa sem cadastro
-marcacao,nome_livre,varchar(80),,,,sim,,,"Mãe, Pai..."
-marcacao,pos_x,"decimal(5,4)",,,,sim,,,0 a 1
-marcacao,pos_y,"decimal(5,4)",,,,sim,,,0 a 1
-memoria_pessoa,id_memoria_pessoa,int,sim,,,nao,,,
-memoria_pessoa,id_memoria,int,,sim,memoria.id_memoria,nao,,,
-memoria_pessoa,id_pessoa,int,,sim,pessoa.id_pessoa,sim,,,
-memoria_pessoa,nome_livre,varchar(80),,,,sim,,,
-memoria_etiqueta,id_memoria,int,sim,sim,memoria.id_memoria,nao,,,
-memoria_etiqueta,etiqueta,varchar(40),sim,,,nao,,,
-comentario,id_comentario,int,sim,,,nao,,,
-comentario,id_memoria,int,,sim,memoria.id_memoria,nao,,,
-comentario,id_pessoa,int,,sim,pessoa.id_pessoa,nao,,,
-comentario,texto,text,,,,nao,,,
-comentario,eu_lembro,boolean,,,,nao,,false,Eu me lembro também
-comentario,criado_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-reacao,id_memoria,int,sim,sim,memoria.id_memoria,nao,,,
-reacao,id_pessoa,int,sim,sim,pessoa.id_pessoa,nao,,,
-reacao,criado_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-compartilhamento,id_memoria,int,sim,sim,memoria.id_memoria,nao,,,
-compartilhamento,id_pessoa,int,sim,sim,pessoa.id_pessoa,nao,,,
-compartilhamento,criado_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-sugestao_ia,id_sugestao,int,sim,,,nao,,,
-sugestao_ia,id_memoria,int,,sim,memoria.id_memoria,nao,,,
-sugestao_ia,id_item,int,,sim,item_memoria.id_item,sim,,,
-sugestao_ia,campo,"enum('data','lugar','pessoas','titulo')",,,,nao,,,
-sugestao_ia,texto,text,,,,nao,,,
-sugestao_ia,status,"enum('pendente','aceita','recusada')",,,,nao,,pendente,
-sugestao_ia,respondida_por,int,,sim,pessoa.id_pessoa,sim,,,
-sugestao_ia,criada_em,datetime,,,,nao,,CURRENT_TIMESTAMP,
-sessao,id_sessao,int,sim,,,nao,,,
-sessao,id_usuario,int,,sim,usuario.id_usuario,nao,,,Apaga junto com a conta (ON DELETE CASCADE)
-sessao,token_hash,char(64),,,,nao,sim,,SHA-256 do código do cookie; o código nunca é guardado
-sessao,criada_em,datetime,,,,nao,,,UTC
-sessao,ultimo_uso_em,datetime,,,,nao,,,UTC; usado para renovar a validade
-sessao,expira_em,datetime,,,,nao,,,UTC
-configuracao,chave,varchar(60),sim,,,nao,,,
-configuracao,valor,varchar(500),,,,sim,,,
-configuracao,descricao,varchar(255),,,,sim,,,
+﻿tabela,coluna,tipo,chave_primaria,chave_estrangeira,referencia,aceita_nulo,unico,padrao,descricao,restricao_check
+arquivo,id_arquivo,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+arquivo,tipo,character varying(30),,,,nao,,,,CHECK (((tipo)::text = 'foto'::text))
+arquivo,largura,integer,,,,sim,,,,
+arquivo,altura,integer,,,,sim,,,,
+arquivo,nome_original,character varying(255),,,,sim,,,,
+arquivo,enviado_por,integer,,sim,usuario.id_usuario,nao,,,,
+arquivo,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+arquivo,id_familia,integer,,sim,familia.id_familia,sim,,,Acervo dono do arquivo,
+arquivo,mime,character varying(100),,,,sim,,,"Tipo conferido pelo conteúdo (image/jpeg, image/png...)",
+arquivo,tamanho_bytes,bigint,,,,sim,,,Tamanho do arquivo (soma no espaço do plano),
+arquivo,tamanho_miniatura,integer,,,,sim,,,Tamanho da miniatura,
+arquivo,subpasta,character varying(100),,,,sim,,,"Pasta dentro do armazenamento, ex.: familias/7",
+arquivo,nome_arquivo,character varying(64),,,,sim,sim,,Nome aleatório do arquivo dentro da subpasta,
+arquivo,nome_miniatura,character varying(64),,,,sim,sim,,"Nome da miniatura (JPEG), na mesma subpasta",
+comentario,id_comentario,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+comentario,id_memoria,integer,,sim,memoria.id_memoria,nao,,,,
+comentario,id_pessoa,integer,,sim,pessoa.id_pessoa,nao,,,,
+comentario,texto,text,,,,nao,,,,
+comentario,eu_lembro,boolean,,,,nao,,false,Eu me lembro também,
+comentario,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+compartilhamento,id_memoria,integer,sim,sim,memoria.id_memoria,nao,,,,
+compartilhamento,id_pessoa,integer,sim,sim,pessoa.id_pessoa,nao,,,,
+compartilhamento,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+configuracao,chave,character varying(60),sim,,,nao,sim,,,
+configuracao,valor,character varying(500),,,,sim,,,,
+configuracao,descricao,character varying(255),,,,sim,,,,
+convite,id_convite,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+convite,id_familia,integer,,sim,familia.id_familia,nao,,,,
+convite,id_pessoa,integer,,sim,pessoa.id_pessoa,nao,,,Registro que passa a ser da conta nova,
+convite,email,character varying(180),,,,nao,,,,
+convite,token,character(64),,,,nao,sim,,,
+convite,convidado_por,integer,,sim,pessoa.id_pessoa,nao,,,,
+convite,status,character varying(30),,,,nao,,'pendente'::character varying,,"CHECK (((status)::text = ANY ((ARRAY['pendente'::character varying, 'aceito'::character varying, 'expirado'::character varying, 'cancelado'::character varying])::text[])))"
+convite,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+convite,expira_em,timestamp with time zone,,,,nao,,,,
+familia,id_familia,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+familia,nome,character varying(60),,,,nao,,,Desenha os azulejos da capa,
+familia,criado_por,integer,,sim,usuario.id_usuario,nao,,,,
+familia,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+familia,codigo_convite,character varying(16),,,,sim,sim,,Vazio = convites desligados,
+familia,codigo_criado_em,timestamp with time zone,,,,sim,,,UTC; quando o código atual foi gerado,
+item_etiqueta,id_item,integer,sim,sim,item_memoria.id_item,nao,,,,
+item_etiqueta,etiqueta,character varying(40),sim,,,nao,,,Etiqueta de tempo de uma foto (Infância; Natal...),
+item_memoria,id_item,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+item_memoria,id_memoria,integer,,sim,memoria.id_memoria,nao,,,,
+item_memoria,tipo,character varying(30),,,,nao,,,,CHECK (((tipo)::text = 'foto'::text))
+item_memoria,id_arquivo,integer,,sim,arquivo.id_arquivo,sim,,,,
+item_memoria,ordem,smallint,,,,nao,,0,,
+item_memoria,legenda,character varying(255),,,,sim,,,,
+item_memoria,lugar,character varying(150),,,,sim,,,,
+item_memoria,observacao,text,,,,sim,,,,
+item_memoria,anexo,boolean,,,,nao,,false,Vai junto (não é a foto principal),
+item_memoria,data_modo,character varying(30),,,,sim,,,Vazio = vale a da memória,"CHECK (((data_modo)::text = ANY ((ARRAY['dia'::character varying, 'mes'::character varying, 'ano'::character varying, 'decada'::character varying, 'periodo'::character varying, 'naosei'::character varying])::text[])))"
+item_memoria,data_dia,smallint,,,,sim,,,,
+item_memoria,data_mes,smallint,,,,sim,,,,
+item_memoria,data_ano,smallint,,,,sim,,,Na década guarda o primeiro ano (1970),
+item_memoria,data_ano_fim,smallint,,,,sim,,,Só no modo período,
+item_memoria,data_aprox,boolean,,,,nao,,false,Por volta de,
+laco,id_laco,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+laco,id_familia,integer,,sim,familia.id_familia,nao,,,,
+laco,tipo,character varying(30),,,,nao,,,,"CHECK (((tipo)::text = ANY ((ARRAY['pais'::character varying, 'conjuge'::character varying, 'irmaos'::character varying, 'primos'::character varying, 'cunhados'::character varying, 'avos'::character varying, 'tios'::character varying, 'sogros'::character varying, 'outro'::character varying])::text[])))"
+laco,id_de,integer,,sim,pessoa.id_pessoa,nao,,,,
+laco,id_para,integer,,sim,pessoa.id_pessoa,nao,,,,
+laco,modo,character varying(30),,,,sim,,,,"CHECK (((modo)::text = ANY ((ARRAY['adotivo'::character varying, 'criacao'::character varying])::text[])))"
+laco,rotulo,character varying(60),,,,sim,,,Só no tipo outro: madrinha,
+laco,rotulo_volta,character varying(60),,,,sim,,,Só no tipo outro: afilhada,
+marcacao,id_marcacao,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+marcacao,id_item,integer,,sim,item_memoria.id_item,nao,,,,
+marcacao,id_pessoa,integer,,sim,pessoa.id_pessoa,sim,,,Vazio = pessoa sem cadastro,
+marcacao,nome_livre,character varying(80),,,,sim,,,"Mãe, Pai...",
+marcacao,pos_x,"numeric(5,4)",,,,sim,,,0 a 1,
+marcacao,pos_y,"numeric(5,4)",,,,sim,,,0 a 1,
+memoria,id_memoria,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+memoria,id_familia,integer,,sim,familia.id_familia,nao,,,,
+memoria,tipo,character varying(30),,,,nao,,,,"CHECK (((tipo)::text = ANY ((ARRAY['foto'::character varying, 'album'::character varying])::text[])))"
+memoria,titulo,character varying(150),,,,sim,,,,
+memoria,descricao,text,,,,sim,,,,
+memoria,lugar,character varying(150),,,,sim,,,,
+memoria,id_capa,integer,,sim,arquivo.id_arquivo,sim,,,,
+memoria,enviada_por,integer,,sim,pessoa.id_pessoa,nao,,,,
+memoria,status,character varying(30),,,,nao,,'rascunho'::character varying,,"CHECK (((status)::text = ANY ((ARRAY['rascunho'::character varying, 'aguardando'::character varying, 'confirmada'::character varying])::text[])))"
+memoria,passo_rascunho,character varying(40),,,,sim,,,,
+memoria,confirmada_em,timestamp with time zone,,,,sim,,,,
+memoria,criada_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+memoria,atualizada_em,timestamp with time zone,,,,sim,,,,
+memoria,versao,integer,,,,nao,,1,Sobe a cada edição (evita apagar a mudança de outra pessoa),
+memoria,data_modo,character varying(30),,,,sim,,,Como a pessoa lembra a data,"CHECK (((data_modo)::text = ANY ((ARRAY['dia'::character varying, 'mes'::character varying, 'ano'::character varying, 'decada'::character varying, 'periodo'::character varying, 'naosei'::character varying])::text[])))"
+memoria,data_dia,smallint,,,,sim,,,,
+memoria,data_mes,smallint,,,,sim,,,,
+memoria,data_ano,smallint,,,,sim,,,Na década guarda o primeiro ano (1970),
+memoria,data_ano_fim,smallint,,,,sim,,,Só no modo período,
+memoria,data_aprox,boolean,,,,nao,,false,Por volta de,
+memoria_etiqueta,id_memoria,integer,sim,sim,memoria.id_memoria,nao,,,,
+memoria_etiqueta,etiqueta,character varying(40),sim,,,nao,,,,
+memoria_pessoa,id_memoria_pessoa,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+memoria_pessoa,id_memoria,integer,,sim,memoria.id_memoria,nao,,,,
+memoria_pessoa,id_pessoa,integer,,sim,pessoa.id_pessoa,sim,,,,
+memoria_pessoa,nome_livre,character varying(80),,,,sim,,,,
+migracao_aplicada,nome,character varying(120),sim,,,nao,sim,,Nome do arquivo SQL aplicado.,
+migracao_aplicada,checksum,character(64),,,,nao,,,"SHA-256 do SQL com quebras LF, para identificar mudanças em migrações aplicadas.",
+migracao_aplicada,aplicada_em,timestamp with time zone,,,,nao,,,"Data e hora de aplicação, UTC na conexão.",
+pessoa,id_pessoa,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+pessoa,id_familia,integer,,sim,familia.id_familia,nao,,,,
+pessoa,id_usuario,integer,,sim,usuario.id_usuario,sim,,,Vazio = ainda sem conta,
+pessoa,papel,character varying(30),,,,sim,,,,"CHECK (((papel)::text = ANY ((ARRAY['dona'::character varying, 'ajudante'::character varying, 'familiar'::character varying])::text[])))"
+pessoa,nome,character varying(80),,,,sim,,,Como chamam,
+pessoa,nome_completo,character varying(160),,,,sim,,,,
+pessoa,genero,character varying(30),,,,sim,,,Usado para escrever o parentesco,"CHECK (((genero)::text = ANY ((ARRAY['f'::character varying, 'm'::character varying])::text[])))"
+pessoa,faleceu,boolean,,,,nao,,false,,
+pessoa,id_foto,integer,,sim,arquivo.id_arquivo,sim,,,,
+pessoa,cidade_natal,character varying(120),,,,sim,,,,
+pessoa,cidade_atual,character varying(120),,,,sim,,,,
+pessoa,profissao,character varying(120),,,,sim,,,,
+pessoa,origem,character varying(160),,,,sim,,,,
+pessoa,bio,text,,,,sim,,,,
+pessoa,comida_favorita,character varying(120),,,,sim,,,,
+pessoa,musica_favorita,character varying(120),,,,sim,,,,
+pessoa,lugar_favorito,character varying(120),,,,sim,,,,
+pessoa,capa,character varying(40),,,,sim,,,,
+pessoa,cor,character varying(20),,,,sim,,,,
+pessoa,removida_em,timestamp with time zone,,,,sim,,,Sai da árvore mas continua nas memórias,
+pessoa,criada_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+pessoa,nasc_modo,character varying(30),,,,sim,,,Nascimento,"CHECK (((nasc_modo)::text = ANY ((ARRAY['dia'::character varying, 'mes'::character varying, 'ano'::character varying, 'decada'::character varying, 'periodo'::character varying, 'naosei'::character varying])::text[])))"
+pessoa,nasc_dia,smallint,,,,sim,,,,
+pessoa,nasc_mes,smallint,,,,sim,,,,
+pessoa,nasc_ano,smallint,,,,sim,,,,
+pessoa,nasc_ano_fim,smallint,,,,sim,,,,
+pessoa,nasc_aprox,boolean,,,,nao,,false,,
+pessoa,fal_modo,character varying(30),,,,sim,,,Falecimento,"CHECK (((fal_modo)::text = ANY ((ARRAY['dia'::character varying, 'mes'::character varying, 'ano'::character varying, 'decada'::character varying, 'periodo'::character varying, 'naosei'::character varying])::text[])))"
+pessoa,fal_dia,smallint,,,,sim,,,,
+pessoa,fal_mes,smallint,,,,sim,,,,
+pessoa,fal_ano,smallint,,,,sim,,,,
+pessoa,fal_ano_fim,smallint,,,,sim,,,,
+pessoa,fal_aprox,boolean,,,,nao,,false,,
+pessoa_gosto,id_pessoa_gosto,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+pessoa_gosto,id_pessoa,integer,,sim,pessoa.id_pessoa,nao,,,,
+pessoa_gosto,gosto,character varying(80),,,,nao,,,"costura, cozinhar... ou texto livre",
+plano,id_plano,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+plano,nome,character varying(30),,,,nao,,,Grátis; Individual; Família; Família Ampliada,
+plano,valor_mensal,"numeric(10,2)",,,,nao,,,,
+plano,valor_anual,"numeric(10,2)",,,,sim,,,Vazio = sem opção anual,
+plano,armazenamento_gb,"numeric(10,2)",,,,nao,,,,
+plano,creditos_ia_mes,integer,,,,nao,,,,
+plano,limite_membros,integer,,,,sim,,,,
+plano,ordem,smallint,,,,nao,,0,Ordem na tela de planos (do menor para o maior),
+plano,descricao,character varying(160),,,,sim,,,Uma frase: para quem é o plano,
+plano,recursos,jsonb,,,,sim,,,Lista (texto) do que o plano libera hoje,
+plano,em_breve,jsonb,,,,sim,,,Lista (texto) de benefícios anunciados que ainda não existem no app,
+reacao,id_memoria,integer,sim,sim,memoria.id_memoria,nao,,,,
+reacao,id_pessoa,integer,sim,sim,pessoa.id_pessoa,nao,,,,
+reacao,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+sessao,id_sessao,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+sessao,id_usuario,integer,,sim,usuario.id_usuario,nao,,,Apaga junto com a conta (ON DELETE CASCADE),
+sessao,token_hash,character(64),,,,nao,sim,,SHA-256 do código do cookie; o código em si nunca é guardado,
+sessao,criada_em,timestamp with time zone,,,,nao,,,UTC,
+sessao,ultimo_uso_em,timestamp with time zone,,,,nao,,,UTC; usado para renovar a validade,
+sessao,expira_em,timestamp with time zone,,,,nao,,,UTC; depois disso a sessão não vale mais,
+sugestao_ia,id_sugestao,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+sugestao_ia,id_memoria,integer,,sim,memoria.id_memoria,nao,,,,
+sugestao_ia,id_item,integer,,sim,item_memoria.id_item,sim,,,,
+sugestao_ia,campo,character varying(30),,,,nao,,,,"CHECK (((campo)::text = ANY ((ARRAY['data'::character varying, 'lugar'::character varying, 'pessoas'::character varying, 'titulo'::character varying])::text[])))"
+sugestao_ia,texto,text,,,,nao,,,,
+sugestao_ia,status,character varying(30),,,,nao,,'pendente'::character varying,,"CHECK (((status)::text = ANY ((ARRAY['pendente'::character varying, 'aceita'::character varying, 'recusada'::character varying])::text[])))"
+sugestao_ia,respondida_por,integer,,sim,pessoa.id_pessoa,sim,,,,
+sugestao_ia,criada_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+usuario,id_usuario,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+usuario,nome,character varying(120),,,,nao,,,,
+usuario,email,character varying(180),,,,nao,sim,,,
+usuario,senha_hash,character varying(255),,,,nao,,,,
+usuario,id_plano,integer,,sim,plano.id_plano,nao,,,Plano escolhido no cadastro (sem escolha: Grátis); troca simulada em /api/conta/plano,
+usuario,status,character varying(30),,,,nao,,'ativo'::character varying,,"CHECK (((status)::text = ANY ((ARRAY['ativo'::character varying, 'inativo'::character varying, 'bloqueado'::character varying])::text[])))"
+usuario,tamanho_texto,character varying(30),,,,nao,,'normal'::character varying,Ajustes de acessibilidade,"CHECK (((tamanho_texto)::text = ANY ((ARRAY['normal'::character varying, 'grande'::character varying, 'maior'::character varying])::text[])))"
+usuario,tema,character varying(30),,,,nao,,'auto'::character varying,,"CHECK (((tema)::text = ANY ((ARRAY['auto'::character varying, 'claro'::character varying, 'escuro'::character varying])::text[])))"
+usuario,alto_contraste,boolean,,,,nao,,false,,
+usuario,menos_movimento,boolean,,,,nao,,false,,
+usuario,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+usuario,apagar_em,timestamp with time zone,,,,sim,,,UTC; vazio = sem pedido. Nesta data a conta é apagada de vez,
+usuario,ciclo_plano,character varying(30),,,,sim,,,Vazio = plano sem cobrança (Grátis),"CHECK (((ciclo_plano)::text = ANY ((ARRAY['mensal'::character varying, 'anual'::character varying])::text[])))"
+usuario,plano_desde,timestamp with time zone,,,,sim,,,Quando o plano atual começou (UTC),
+uso_ia_texto,id_usuario,integer,sim,sim,usuario.id_usuario,nao,,,Identificador da conta; exclusão em cascata,
+uso_ia_texto,dia,date,sim,,,nao,,,Dia UTC do contador,
+uso_ia_texto,quantidade,integer,,,,nao,,,Quantidade de mensagens; não contém conteúdo,CHECK (quantidade >= 0)
+memoria,visibilidade,character varying(10),,,,nao,,so_eu,Define se a memória aparece no feed da família ou fica privada,"CHECK (visibilidade IN ('familia', 'so_eu'))"
+presenca_memoria,id_memoria,integer,sim,sim,memoria.id_memoria,nao,,,PK composta; exclusão da memória em cascata,
+presenca_memoria,id_pessoa,integer,sim,sim,pessoa.id_pessoa,nao,,,PK composta; exclusão da pessoa em cascata,
+presenca_memoria,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+denuncia_memoria,id_denuncia,integer,sim,,,nao,sim,GENERATED BY DEFAULT AS IDENTITY,,
+denuncia_memoria,id_memoria,integer,,sim,memoria.id_memoria,nao,,,Único em conjunto com id_pessoa; exclusão em cascata,
+denuncia_memoria,id_pessoa,integer,,sim,pessoa.id_pessoa,nao,,,Autor; não aparece na resposta da moderação; exclusão em cascata,
+denuncia_memoria,motivo,character varying(30),,,,nao,,,,"CHECK motivo IN (privacidade,inapropriado,informacao_incorreta,outro)"
+denuncia_memoria,detalhes,character varying(1000),,,,nao,,,Detalhes opcionais,
+denuncia_memoria,estado,character varying(15),,,,nao,,pendente,,"CHECK estado IN (pendente,analisada)"
+denuncia_memoria,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,,
+arquivo_conteudo,subpasta,character varying(100),sim,,,nao,,,PK composta; chave interna do armazenamento,Subpasta validada
+arquivo_conteudo,nome,character varying(32),sim,,,nao,,,PK composta; nome interno aleatório,32 caracteres hexadecimais
+arquivo_conteudo,conteudo,bytea,,,,nao,,,Bytes privados da fotografia ou miniatura,1 a 20971520 bytes
+arquivo_conteudo,criado_em,timestamp with time zone,,,,nao,,CURRENT_TIMESTAMP,Data de armazenamento para faxina,
+publicacao_familia,id_origem,integer,sim,memoria,id_memoria,nao,,,Memória original,PK composta
+publicacao_familia,id_familia,integer,sim,familia,id_familia,nao,,,Acervo de destino,PK composta
+publicacao_familia,id_publicacao,integer,,memoria,id_memoria,nao,sim,,Cópia independente,
+uso_ia_acervo_mes,id_familia,integer,sim,familia,id_familia,nao,,,Acervo que paga a cota,PK composta
+uso_ia_acervo_mes,mes,date,sim,,,nao,,,Mês UTC,PK composta
+uso_ia_acervo_mes,quantidade,integer,,,,nao,,,Mensagens usadas,Não negativa

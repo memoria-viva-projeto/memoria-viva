@@ -5,7 +5,7 @@ import { Link, ROTAS } from "./rotas.jsx";
 const ITENS = [
   ["inicio", "Início", "Início", "inicio", ROTAS.inicio],
   ["memorias", "Minhas memórias", "Memórias", "memorias", ROTAS.historia],
-  ["familia", "Família", "Família", "familia", ROTAS.familia],
+  ["familia", "Meus acervos", "Acervos", "familia", ROTAS.acervos],
   ["conversar", "Conversar", "Conversar", "conversar", ROTAS.conversar],
   ["arvore", "Minha árvore", "Árvore", "planta", ROTAS.arvore],
   // no celular, Planos fica no Perfil (a barra de baixo só tem 5 lugares)
@@ -14,7 +14,7 @@ const ITENS = [
 
 // "Minhas memórias" fica marcada também ao ver uma memória guardada
 const ativa = (rota, tela) => rota === tela || (tela === ROTAS.historia && rota.startsWith(`${ROTAS.memoria}/`))
-  || (tela === ROTAS.familia && rota.startsWith(`${ROTAS.familia}/`));
+  || (tela === ROTAS.acervos && (rota.startsWith(ROTAS.familia) || rota === ROTAS.acervos));
 
 function Item({ item: [, longo, curto, icone, tela], usarCurto, rota, onAviso, className }) {
   const rotulo = usarCurto ? curto : longo;
@@ -107,7 +107,7 @@ export default function Navegacao({ rota, perfil, onAviso, onAbrirAjuda, onAbrir
           </button>
           {onSair && (
             <button type="button" className="c-lado-it" onClick={onSair}>
-              <Icone nome="sair" /><span>Sair da conta</span>
+              <Icone nome="sair" /><span>{perfil.demonstracao ? "Sair da demonstração" : "Sair da conta"}</span>
             </button>
           )}
         </div>

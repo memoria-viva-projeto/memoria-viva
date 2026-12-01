@@ -10,6 +10,8 @@ import { SOBRE } from "./conversa.js";
 import { pessoa } from "../../dados/conta.js";
 import { TIPOS, apagarMemoria, resumo, textoQuando, textoRegistro, tituloDe } from "./guardados.js";
 import { apagarNoServidor } from "./memoriasServidor.js";
+import PublicarEmFamilias from "./PublicarEmFamilias.jsx";
+import InteracoesFamilia from "./InteracoesFamilia.jsx";
 import { Comentarios, Reacoes } from "./interacoes.jsx";
 import { FotoComPessoas, Folhear, VerFoto } from "./Album.jsx";
 import { comentariosDe, contextoDaMemoria } from "./comentarios.js";
@@ -26,7 +28,7 @@ function voltar() {
  * A página de um álbum: o álbum em primeiro lugar, grande. Embaixo, só uma fileira: Eu me lembro, Comentar e
  * Detalhes. O resto (ouvir, completar, quem aparece, a história inteira, o que a IA sabe, apagar) fica em Detalhes.
  */
-function PaginaAlbum({ m, xi, coms, comentarios, voltarPara, onComentar, onReagir, onApagarComentario, onApagar }) {
+function PaginaAlbum({ m, xi, coms, comentarios, voltarPara, onComentar, onReagir, onApagarComentario, onApagar, somenteLer }) {
   const [aberta, setAberta] = useState(null);
   const [comentando, setComentando] = useState(false);
   const [detalhes, setDetalhes] = useState(false);
@@ -34,6 +36,7 @@ function PaginaAlbum({ m, xi, coms, comentarios, voltarPara, onComentar, onReagi
   // nomes, setas e balões nas páginas: dá para esconder (fica guardado neste aparelho)
   const [anotacoes, setAnotacoesEstado] = useState(() => { try { return localStorage.getItem("mv-anotacoes") !== "nao"; } catch { return true; } });
   const setAnotacoes = (v) => { setAnotacoesEstado(v); try { localStorage.setItem("mv-anotacoes", v ? "sim" : "nao"); } catch { /* sem guardar */ } };
+  const compartilhada = Boolean(m.servidor && m.visibilidade === "familia" && m.status === "confirmada");
   const pessoas = pessoasDe(m);
   const anexos = m.itens.filter((it) => it.anexo);
   const editar = `${ROTAS.guardar}/${m.tipo}?editar=${m.id}`;
@@ -48,12 +51,13 @@ function PaginaAlbum({ m, xi, coms, comentarios, voltarPara, onComentar, onReagi
       <Folhear x={xi} guardados={comentarios} onAbrirFoto={setAberta} anotacoes={anotacoes} />
 
       <section className="ab-sobre" aria-label="O álbum inteiro">
-        <Reacoes coms={coms} rotulo={`Ações para o álbum ${tituloDe(m)}`} comentando={comentando} onComentar={() => setComentando((c) => !c)}
+        {compartilhada && <InteracoesFamilia idMemoria={m.servidor} />}
+        {compartilhada || somenteLer ? <button type="button" className="btn btn-s btn-sm" aria-expanded={detalhes} onClick={() => setDetalhes(d => !d)}><Icone nome="ler" />Detalhes do álbum</button> : <Reacoes coms={coms} rotulo={`Ações para o álbum ${tituloDe(m)}`} comentando={comentando} onComentar={() => setComentando((c) => !c)}
           onReagir={(t) => onReagir(xi, t)}>
           <button type="button" className={`mm-acao${detalhes ? " on" : ""}`} aria-expanded={detalhes} onClick={() => setDetalhes((d) => !d)}>
             <Icone nome="ler" tam={22} />Detalhes
           </button>
-        </Reacoes>
+        </Reacoes>}
         {detalhes && (
           <div className="mm-painel ab-detalhes" role="region" aria-label="Detalhes do álbum">
             {m.descricao && <p className="mv-texto">{m.descricao}</p>}
@@ -61,7 +65,7 @@ function PaginaAlbum({ m, xi, coms, comentarios, voltarPara, onComentar, onReagi
               {textoQuando(m) && <div><dt><Icone nome="calendario" tam={18} />Quando</dt><dd>{textoQuando(m)}</dd></div>}
               {m.lugar && <div><dt><Icone nome="pin" tam={18} />Onde</dt><dd>{m.lugar}</dd></div>}
               <div><dt><Icone nome="album" tam={18} />Fotos</dt><dd>{resumo(m).replace("Álbum · ", "")}</dd></div>
-              <div><dt><Icone nome="certo" tam={18} />Guardado</dt><dd>por você em {textoRegistro(m.criadaEm)}</dd></div>
+              <div><dt><Icone nome="certo" tam={18} />Guardado</dt><dd>por {somenteLer ? m.autor || "a família" : "você"} em {textoRegistro(m.criadaEm)}</dd></div>
             </dl>
             {pessoas.length > 0 && <ul className="chips" aria-label="Quem aparece">{pessoas.map((p) => <li key={p}><Avatar id={p} tam={32} />{pessoa(p).nome}</li>)}</ul>}
             {anexos.length > 0 && (
@@ -71,17 +75,17 @@ function PaginaAlbum({ m, xi, coms, comentarios, voltarPara, onComentar, onReagi
             )}
             <div className="mm-painel-bt">
               <BotaoOuvir texto={leitura} rotulo="Ouvir" className="btn btn-s btn-sm" />
-              <Link className="btn btn-s btn-sm" para={editar}><Icone nome="corrigir" />{m.descricao ? "Completar" : "Contar a história"}</Link>
+              {!somenteLer && <Link className="btn btn-s btn-sm" para={editar}><Icone nome="corrigir" />{m.descricao ? "Completar" : "Contar a história"}</Link>}
             </div>
             <label className="ab-opcao">
               <input type="checkbox" checked={anotacoes} onChange={(e) => setAnotacoes(e.target.checked)} />
               <span>Mostrar nas páginas os nomes de quem está nas fotos e os comentários</span>
             </label>
-            <details className="mm-ctx">
+            {!somenteLer && <details className="mm-ctx">
               <summary>O que a IA vai saber sobre este álbum</summary>
               <pre>{contextoDaMemoria(xi, comentarios).texto}</pre>
-            </details>
-            {apagando ? (
+            </details>}
+            {!somenteLer && (apagando ? (
               <div className="fe-confirma" role="alert">
                 <p>Apagar “{tituloDe(m)}” com todas as fotos? Não dá para desfazer.</p>
                 <button type="button" className="btn btn-p btn-sm" onClick={onApagar}><Icone nome="lixo" />Sim, apagar</button>
@@ -89,16 +93,16 @@ function PaginaAlbum({ m, xi, coms, comentarios, voltarPara, onComentar, onReagi
               </div>
             ) : (
               <button type="button" className="btn-l mv-apagar" onClick={() => setApagando(true)}><Icone nome="lixo" />Apagar este álbum</button>
-            )}
+            ))}
           </div>
         )}
-        <Comentarios x={xi} sobre="este álbum" coms={coms} aberto={comentando} onAbrir={() => setComentando(true)}
-          onComentar={(texto) => onComentar(xi, texto, "comentario")} onApagar={onApagarComentario} />
+        {!compartilhada && !somenteLer && <Comentarios x={xi} sobre="este álbum" coms={coms} aberto={comentando} onAbrir={() => setComentando(true)}
+          onComentar={(texto) => onComentar(xi, texto, "comentario")} onApagar={onApagarComentario} />}
       </section>
 
       <Janela id="mv-foto" className="fe" aberta={aberta !== null} onFechar={() => setAberta(null)} titulo={tituloDe(m)}>
         {aberta !== null && (
-          <VerFoto key={aberta} x={xi} k={aberta} onIr={setAberta} guardados={comentarios} onApagar={onApagarComentario}
+          <VerFoto interacoesLocais={!compartilhada && !somenteLer} mostrarIA={!somenteLer} key={aberta} x={xi} k={aberta} onIr={setAberta} guardados={comentarios} onApagar={onApagarComentario}
             onReagir={(t, foto) => onReagir(xi, t, foto)} onComentar={(texto, foto) => onComentar(xi, texto, "comentario", foto)} />
         )}
       </Janela>
@@ -140,6 +144,7 @@ export default function Memoria({ id, guardadas, carregou, falhaServidor, onApag
 
   const principais = m.itens.filter((it) => !it.anexo);
   const anexos = m.itens.filter((it) => it.anexo);
+  const compartilhada = Boolean(m.servidor && m.visibilidade === "familia" && m.status === "confirmada");
   const pessoas = pessoasDe(m);
   const data = textoQuando(m);
   const editar = `${ROTAS.guardar}/${m.tipo}?editar=${m.id}`;
@@ -163,9 +168,11 @@ export default function Memoria({ id, guardadas, carregou, falhaServidor, onApag
     }
   };
 
+  if (m.servidor && m.minhaPublicacao === false) somenteLer = true;
+  const painelPublicar = m.servidor && !somenteLer && m.minhaPublicacao !== false && m.status==="confirmada" ? <PublicarEmFamilias m={m}/> : null;
   if (m.tipo === "album") {
-    return <PaginaAlbum m={m} xi={xi} coms={coms} comentarios={comentarios} voltarPara={[paraVoltar, nomeVoltar]} onComentar={onComentar}
-      onReagir={onReagir} onApagarComentario={onApagarComentario} onApagar={apagar} />;
+    return <><PaginaAlbum m={m} xi={xi} coms={coms} comentarios={comentarios} voltarPara={[paraVoltar, nomeVoltar]} onComentar={onComentar}
+      onReagir={onReagir} onApagarComentario={onApagarComentario} onApagar={apagar} somenteLer={somenteLer} />{painelPublicar && <div className="c-wrap">{painelPublicar}</div>}</>;
   }
 
   return (
@@ -173,7 +180,7 @@ export default function Memoria({ id, guardadas, carregou, falhaServidor, onApag
       <Link className="btn-l hs-voltar" para={paraVoltar}><Icone nome="voltar" />{nomeVoltar}</Link>
 
       <header className="mv-cab">
-        <span className="mv-tipo"><Icone nome={TIPOS[m.tipo].icone} tam={20} />{resumo(m)}</span>
+        <span className="mv-tipo"><Icone nome={TIPOS[m.tipo].icone} tam={20} />{resumo(m)} · {m.visibilidade === "familia" ? "Família" : "Privada"}</span>
         <h1 className="hs-titulo" tabIndex={-1}>{tituloDe(m)}</h1>
         {(data || m.lugar) && <p className="mv-meta">{[data, m.lugar].filter(Boolean).join(" · ")}</p>}
         <p className="mv-registro"><Icone nome="certo" tam={18} />Guardada por {somenteLer ? m.autor || "a família" : "você"} em {textoRegistro(m.criadaEm)}</p>
@@ -230,7 +237,9 @@ export default function Memoria({ id, guardadas, carregou, falhaServidor, onApag
       )}
 
       {/* comentários: os mesmos do feed, guardados e usados pela IA como contexto desta memória */}
-      {onComentar && (
+      {compartilhada && <InteracoesFamilia idMemoria={m.servidor} />}
+      {painelPublicar}
+      {!compartilhada && onComentar && !somenteLer && (
         <section className="mv-sec" aria-labelledby="mv-coms">
           <h2 id="mv-coms" className="mv-h2">Comentários</h2>
           <Reacoes coms={coms} rotulo={`Ações para ${tituloDe(m)}`} onComentar={comentarAgora} onReagir={(t) => onReagir(xi, t)} />

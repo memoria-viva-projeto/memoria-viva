@@ -11,7 +11,7 @@ const PASSOS = [
 ];
 
 /** "Como usar": explicação curta, que também pode ser ouvida. */
-export default function Ajuda({ aberto, onFechar, onAbrirAjustes, onAviso }) {
+export default function Ajuda({ aberto, onFechar, onAbrirAjustes }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -48,9 +48,6 @@ export default function Ajuda({ aberto, onFechar, onAbrirAjustes, onAviso }) {
         <div className="ajuda-bt">
           <button type="button" className="btn btn-s" onClick={() => { onFechar(); onAbrirAjustes(); }}>
             <Icone nome="ajustes" />Letra maior e outros ajustes
-          </button>
-          <button type="button" className="btn btn-s" onClick={() => { onFechar(); onAviso(); }}>
-            <Icone nome="familia" />Pedir ajuda a alguém da família
           </button>
         </div>
       </div>

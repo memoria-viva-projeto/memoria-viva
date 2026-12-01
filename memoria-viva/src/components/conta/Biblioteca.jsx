@@ -116,7 +116,7 @@ function Mosaico({ itens, cat, onAbrir }) {
         <li key={`${x.fonte}-${x.id}`}>
           <Abrir x={x} cat={cat} onAbrir={onAbrir} className={`bb-foto bb-foto-${x.tipo}`} rotulo={x.titulo}>
             <Midia x={x} mini />
-            <span className="bb-foto-leg"><b>{x.titulo}</b>{x.quando && <span>{x.quando}</span>}</span>
+            <span className="bb-foto-leg"><b>{x.titulo}</b><span>{x.visibilidade === "familia" ? "Família" : "Privada"}{x.quando ? ` · ${x.quando}` : ""}</span></span>
           </Abrir>
         </li>
       ))}
@@ -134,7 +134,7 @@ function Albuns({ itens, cat, onAbrir }) {
             <span className="bb-album-capa"><Midia x={x} mini /></span>
             <span className="bb-album-txt">
               <b>{x.titulo}</b>
-              <span className="bb-album-meta">{[x.quando, plural(x.fotos, "foto", "fotos")].filter(Boolean).join(" · ")}</span>
+              <span className="bb-album-meta">{[x.visibilidade === "familia" ? "Família" : "Privada", x.quando, plural(x.fotos, "foto", "fotos")].filter(Boolean).join(" · ")}</span>
               {x.texto && <span className="bb-album-desc">{x.texto}</span>}
             </span>
           </Abrir>

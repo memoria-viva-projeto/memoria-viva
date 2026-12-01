@@ -10,9 +10,11 @@ import { carregarCatalogo, pessoasTexto, preco } from "./planos.js";
 import "../../planos.css";
 
 /**
- * Criar conta (/cadastro), em 4 etapas: como começar (álbum novo ou código de convite), sobre você,
- * suas raízes e o acesso (e-mail, senha e nome do acervo). A conta é criada no servidor; o que a pessoa
- * contou nas etapas 2 e 3 vai para o perfil dela (e para a pessoa dela na família que convidou).
+ * Criar conta (/cadastro), em 5 etapas: como começar (álbum novo ou código de convite), sobre você,
+ * suas raízes, o plano e o acesso (e-mail, senha e nome do acervo). Quem entra por código de convite
+ * pula a etapa do plano (fica no Grátis; dá para mudar depois na aba Planos).
+ * A conta é criada no servidor; o que a pessoa contou nas etapas 2 e 3 vai para o perfil dela
+ * (e para a pessoa dela na família que convidou).
  * A senha fica só na memória da página (nunca na URL nem no navegador).
  */
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; // a mesma regra do servidor
@@ -21,6 +23,13 @@ const REGRAS_SENHA = [
     { id: "letra", texto: "pelo menos uma letra", ok: (s) => /\p{L}/u.test(s) },
     { id: "num", texto: "pelo menos um número", ok: (s) => /\d/.test(s) },
 ];
+
+// hoje, no fuso do computador, no formato do campo de data (AAAA-MM-DD)
+function hojeISO() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 // as 5 etapas: o nome aparece no progresso; a frase, na arte ao lado (só no computador)
 const ETAPAS = [
     ["Como começar", "Sua história, contada por você."],
@@ -33,16 +42,19 @@ const ETAPAS = [
 const ETAPA_DO_CAMPO = { codigo: 1, nome: 2, idPlano: 4, ciclo: 4, email: 5, senha: 5, familia: 5 };
 
 /** Progresso de verdade (não parece botão): "Etapa 2 de 5 · Sobre você" e uma barra em partes. */
-function Progresso({ etapa }) {
+function Progresso({ etapa, modo }) {
+    // com código de convite não há etapa de plano: a lista fica com 4 etapas e a última passa a ser a 4ª
+    const lista = modo === "convite" ? ETAPAS.filter((_, i) => i !== 3) : ETAPAS;
+    const posicao = modo === "convite" && etapa === 5 ? 4 : etapa;
     return (
         <div className="cc-prog">
-            <p className="cc-prog-t"><b>Etapa {etapa} de {ETAPAS.length}</b> · {ETAPAS[etapa - 1][0]}</p>
+            <p className="cc-prog-t"><b>Etapa {posicao} de {lista.length}</b> · {lista[posicao - 1][0]}</p>
             <ol className="cc-prog-barra" aria-label="Progresso do cadastro">
-                {ETAPAS.map(([nome], i) => {
+                {lista.map(([nome], i) => {
                     const n = i + 1;
                     return (
-                        <li key={nome} className={n < etapa ? "feita" : n === etapa ? "atual" : undefined} aria-current={n === etapa ? "step" : undefined}>
-                            <span className="sr">{nome}{n < etapa ? " (feita)" : ""}</span>
+                        <li key={nome} className={n < posicao ? "feita" : n === posicao ? "atual" : undefined} aria-current={n === posicao ? "step" : undefined}>
+                            <span className="sr">{nome}{n < posicao ? " (feita)" : ""}</span>
                         </li>
                     );
                 })}
@@ -146,6 +158,14 @@ export default function CriarConta() {
         }
     };
 
+    // etapa 3 → 4 (ou 5, com código de convite, que não escolhe plano): a data de nascimento não pode estar no futuro
+    const continuarDasRaizes = () => {
+        if (dados.nascimento && dados.nascimento > hojeISO()) {
+            return setErros({ nascimento: "A data de nascimento não pode ser no futuro." });
+        }
+        irPara(modo === "convite" ? 5 : 4);
+    };
+
     const finalizar = async (e) => {
         e.preventDefault();
         if (enviando) return;
@@ -163,7 +183,8 @@ export default function CriarConta() {
                     senha: dados.senha,
                     familia: dados.familia,
                     ...(modo === "convite" ? { codigo: dados.codigoConvite } : {}),
-                    ...(escolhido ? { idPlano: escolhido.id, ...(escolhido.gratis ? {} : { ciclo }) } : {}),
+                    // com código de convite, o plano não é escolhido aqui: a conta começa no Grátis
+                    ...(escolhido && modo !== "convite" ? { idPlano: escolhido.id, ...(escolhido.gratis ? {} : { ciclo }) } : {}),
                 },
             });
             setDados((d) => ({ ...d, senha: "" })); // a conta existe: a senha sai da memória da página
@@ -177,7 +198,8 @@ export default function CriarConta() {
             };
             // se falhar, a conta já existe e o perfil dá para completar depois: segue do mesmo jeito
             await Promise.allSettled(conta.familias.map((f) => api(`/pessoas/${f.idPessoa}`, { metodo: "PATCH", corpo: perfil })));
-            window.location.href = "/conta";
+            const convidada = modo === "convite" && conta.familias.find((f) => f.papel === "familiar");
+            window.location.href = convidada ? `/conta/familias/${convidada.id}` : "/conta";
         } catch (falha) {
             const porCampo = falha.campos || {};
             const campo = Object.keys(ETAPA_DO_CAMPO).find((c) => porCampo[c]);
@@ -226,7 +248,7 @@ export default function CriarConta() {
                     </a>
                     <span className="mao cc-mao">bem-vindo ao Memória Viva</span>
                     <h1 className="cc-titulo">Vamos montar o seu álbum</h1>
-                    <Progresso etapa={etapa} />
+                    <Progresso etapa={etapa} modo={modo} />
                 </header>
 
                 <form className="cc-card" onSubmit={finalizar} noValidate aria-busy={enviando || undefined}>
@@ -367,9 +389,12 @@ export default function CriarConta() {
                                 <span>Data de nascimento</span>
                                 <input
                                     type="date"
+                                    max={hojeISO()}
                                     value={dados.nascimento}
                                     onChange={(e) => atualizar("nascimento", e.target.value)}
+                                    {...ligarErro("nascimento")}
                                 />
+                                {erro("nascimento")}
                             </label>
 
                             <label className="cc-campo">
@@ -387,7 +412,7 @@ export default function CriarConta() {
                                 <button type="button" className="btn-l" onClick={() => irPara(2)}>
                                     Voltar
                                 </button>
-                                <button type="button" className="btn btn-p" onClick={() => irPara(4)}>
+                                <button type="button" className="btn btn-p" onClick={continuarDasRaizes}>
                                     Continuar
                                 </button>
                             </div>
@@ -454,7 +479,8 @@ export default function CriarConta() {
                     {etapa === 5 && (
                         <div className="cc-bloco">
                             <h2 tabIndex={-1} ref={titulo}>Seu acesso</h2>
-                            {escolhido && (
+                            {modo === "convite" && <p className="cd-aviso"><Icone nome="familia" />Você está entrando na família {familiaConvite} por convite. Seu acervo pessoal começa no plano Grátis, sem escolher ou contratar um plano.</p>}
+                            {escolhido && modo !== "convite" && (
                                 <p className="cc-resumo-plano">
                                     <Icone nome="estrela" tam={20} />
                                     <span>Plano <b>{escolhido.nome}</b>{!escolhido.gratis && ` · ${ciclo === "anual" ? "anual" : "mensal"}`}</span>
@@ -537,7 +563,7 @@ export default function CriarConta() {
                             {erroGeral && <p className="ed-erro" role="alert">{erroGeral}</p>}
 
                             <div className="cc-acoes">
-                                <button type="button" className="btn-l" onClick={() => irPara(4)}>
+                                <button type="button" className="btn-l" onClick={() => irPara(modo === "convite" ? 3 : 4)}>
                                     Voltar
                                 </button>
                                 <button type="submit" className="btn btn-p" disabled={enviando}>

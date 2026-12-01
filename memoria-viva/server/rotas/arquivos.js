@@ -11,6 +11,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { naoEncontrado } from "../erros.js";
 import { exigirLogin } from "../middleware/sessao.js";
+import { resolverAcervoProprio } from "./acervoProprio.js";
 import * as servico from "../servicos/arquivos.js";
 import { Id } from "../validacao/memorias.js";
 
@@ -36,8 +37,10 @@ const tamanhoDeclarado = (req) => {
 export function rotasArquivos(pool, armazenamento) {
   const r = Router();
 
-  r.post("/familias/:idFamilia/arquivos", exigirLogin, async (req, res) => {
-    const idFamilia = idDa(req.params.idFamilia, "Não encontramos esta família na sua conta.");
+  r.post(["/meu-acervo/arquivos", "/familias/:idFamilia/arquivos"], exigirLogin, async (req, res) => {
+    const idFamilia = req.params.idFamilia == null
+      ? await resolverAcervoProprio(pool, req)
+      : idDa(req.params.idFamilia, "Não encontramos esta família na sua conta.");
     const meta = Envio.parse(req.query);
     const arquivo = await servico.enviar(pool, armazenamento, {
       idUsuario: req.sessao.idUsuario, idFamilia, entrada: req, tamanhoDeclarado: tamanhoDeclarado(req),
@@ -55,20 +58,27 @@ export function rotasArquivos(pool, armazenamento) {
 
   r.get("/arquivos/:idArquivo", exigirLogin, async (req, res) => {
     const idArquivo = idDa(req.params.idArquivo, "Não encontramos este arquivo.");
-    const { local, mime } = await servico.paraEntregar(pool, armazenamento, {
-      idUsuario: req.sessao.idUsuario, idArquivo, mini: req.query.mini === "1",
-    });
-    // "private, no-cache": o navegador pode guardar, mas pergunta ao servidor antes de usar de novo
-    // (responde 304 se nada mudou). Assim, quem perde o acesso não continua vendo pelo que ficou guardado.
+    const acesso = { idUsuario: req.sessao.idUsuario, idArquivo };
+    const { local, mime } = await servico.paraEntregar(pool, armazenamento, { ...acesso, mini: req.query.mini === "1" });
+    // "private, no-store": não armazena uma cópia em cache; cada solicitação verifica a permissão.
     // O arquivo passa pelo servidor (pasta local ou bucket privado): ninguém recebe um endereço direto dele.
-    try {
-      await armazenamento.entregar(req, res, local, {
-        "Content-Type": mime,
-        "Cache-Control": "private, no-cache",
+    const cabecalhos = tipo => ({
+        "Content-Type": tipo,
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": "inline",
         "Content-Security-Policy": "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'",
-      });
+    });
+    try {
+      try {
+        await armazenamento.entregar(req, res, local, cabecalhos(mime));
+      } catch (e) {
+        if (res.headersSent || e.status !== 404 || req.query.mini !== "1") throw e;
+        // Miniatura antiga ausente? Revalida a permissão e tenta a foto original.
+        const original = await servico.paraEntregar(pool, armazenamento, { ...acesso, mini: false });
+        if (original.local.nome === local.nome) throw e;
+        await armazenamento.entregar(req, res, original.local, cabecalhos(original.mime));
+      }
     } catch (e) {
       if (res.headersSent) return res.destroy(); // caiu no meio da entrega: só fecha a conexão
       throw e.status === 404 ? naoEncontrado("Este arquivo não está disponível.") : e;

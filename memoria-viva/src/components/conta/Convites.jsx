@@ -7,9 +7,10 @@ import { desligarConvite, entrarComCodigo, familiasComoMembro, gerarConvite, ver
  * Na área Família (conta com login): o código de convite da família (só a dona), as famílias em que
  * a pessoa entrou pelo código e o campo para entrar em outra.
  */
-export default function ConvitesDaFamilia({ ir }) {
+export default function ConvitesDaFamilia({ ir, demonstracao = false }) {
   const [outras, setOutras] = useState(familiasComoMembro);
   const entrou = (f) => { setOutras(familiasComoMembro()); ir(`${ROTAS.familias}/${f.id}`); };
+  if (demonstracao) return <CodigoDaFamilia demonstracao />;
   return (
     <>
       <CodigoDaFamilia />
@@ -31,7 +32,7 @@ export default function ConvitesDaFamilia({ ir }) {
 }
 
 /** O código da família: copiar, trocar (o antigo para de valer) ou desligar. Só a dona vê. */
-function CodigoDaFamilia() {
+function CodigoDaFamilia({ demonstracao = false }) {
   const [c, setC] = useState(null); // o que o servidor diz: { codigo, membros, limite, plano, podeConvidar }
   const [erro, setErro] = useState("");
   const [confirmar, setConfirmar] = useState(null); // "trocar" | "desligar"
@@ -39,14 +40,24 @@ function CodigoDaFamilia() {
   const [copiado, setCopiado] = useState(false);
 
   useEffect(() => {
+    if (demonstracao) {
+      let codigo = null;
+      try { codigo = sessionStorage.getItem("mv-demo-convite"); } catch {}
+      setC({ codigo, membros: 1, limite: 5, plano: "Família (simulação)", podeConvidar: true });
+      return;
+    }
     verConvite().then(setC).catch((e) => setErro(e.message || "Não deu para abrir o convite agora."));
-  }, []);
+  }, [demonstracao]);
 
   const fazer = async (acao) => {
     setOcupado(true);
     setErro("");
     try {
-      if (acao === "desligar") { await desligarConvite(); setC((a) => ({ ...a, codigo: null })); }
+      if (demonstracao) {
+        const codigo = acao === "desligar" ? null : `DEMO-${Math.random().toString(36).slice(2, 10).toUpperCase().padEnd(8, "X")}`;
+        try { if (codigo) sessionStorage.setItem("mv-demo-convite", codigo); else sessionStorage.removeItem("mv-demo-convite"); } catch {}
+        setC((a) => ({ ...a, codigo }));
+      } else if (acao === "desligar") { await desligarConvite(); setC((a) => ({ ...a, codigo: null })); }
       else setC(await gerarConvite());
       setConfirmar(null);
       setCopiado(false);
@@ -63,8 +74,9 @@ function CodigoDaFamilia() {
   };
 
   return (
-    <section className="fm-previa cv" aria-labelledby="cv-t">
+    <section id="convite-familia" className="fm-previa cv" aria-labelledby="cv-t">
       <h2 id="cv-t" className="c-h2">Convide a família</h2>
+      {demonstracao && <p className="ed-dica"><strong>Simulação:</strong> código fictício, válido apenas para demonstrar os botões. Não convida contas reais nem acessa o banco.</p>}
       {!c && !erro && <p role="status">Abrindo…</p>}
       {c && !c.podeConvidar && (
         <>
@@ -77,8 +89,8 @@ function CodigoDaFamilia() {
       {c?.podeConvidar && (
         <>
           <p className="ed-dica">
-            Quem tiver este código entra na família: vê as memórias e a árvore, e cuida só do próprio perfil.
-            Guardar, mudar e apagar continua com você.
+            {demonstracao ? "Experimente criar, copiar, trocar e desligar um código." : "Quem tiver este código entra na família: vê as memórias compartilhadas e a árvore, e cuida só do próprio perfil. Memórias privadas não são exibidas."}
+            As memórias privadas ficam só com você.
           </p>
           <p className="cv-lugares">
             {c.limite == null ? `${c.membros} pessoas na família` : `${c.membros} de ${c.limite} lugares ocupados (você conta)`}
@@ -120,7 +132,7 @@ function CodigoDaFamilia() {
 }
 
 /** Quem recebeu o código de outra família entra por aqui (o acervo dela continua o mesmo). */
-function EntrarEmFamilia({ onEntrou }) {
+export function EntrarEmFamilia({ onEntrou }) {
   const [codigo, setCodigo] = useState("");
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);

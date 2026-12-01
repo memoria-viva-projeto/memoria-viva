@@ -10,6 +10,7 @@ import { atualizarNoServidor } from "./memoriasServidor.js";
 import { CATEGORIAS, FILTRO_VAZIO, contarPorCategoria, filtrar, filtroAtivo, juntarMemorias, naCategoria } from "./memorias.js";
 import { Link, ROTAS } from "./rotas.jsx";
 import { CONTA, pessoa, sessao } from "../../dados/conta.js";
+import FeedFamilia from "./FeedFamilia.jsx";
 import LinhaDaVida from "./LinhaDaVida.jsx";
 import { feedLiberado } from "./planos.js";
 
@@ -18,8 +19,8 @@ const PASTAS = new Set(CATEGORIAS.map(([k]) => k));
 
 // as três formas de ver: chave, nome, ícone e a frase que explica (mostrada só para a escolhida)
 const VISTAS = [
-  ["feed", "Feed", "memorias", "Todas as memórias em sequência, com comentários da família."],
-  ["biblioteca", "Biblioteca", "album", "As memórias separadas em pastas: álbuns, receitas, músicas e mais."],
+  ["feed", "Feed", "memorias", "Memórias compartilhadas por você e pelas famílias das quais participa."],
+  ["biblioteca", "Biblioteca", "album", "Todas as suas memórias, privadas ou compartilhadas, organizadas em pastas."],
   ["linha", "Linha do tempo", "calendario", "As memórias em ordem ao longo da vida, década por década."],
 ];
 
@@ -42,7 +43,7 @@ function FeedBloqueado({ onBiblioteca }) {
     <section className="mm-bloq" aria-labelledby="mm-bloq-t">
       <span className="mm-bloq-ic" aria-hidden="true"><Icone nome="cadeado" tam={32} /></span>
       <h2 id="mm-bloq-t">O feed da família é dos planos Família</h2>
-      <p>No feed, as memórias aparecem em sequência e a família comenta junto. Ele faz parte dos planos Família e Família Ampliada, que também deixam convidar a família para o acervo.</p>
+      <p>No feed, aparecem as memórias compartilhadas com a família. Ele faz parte dos planos Família e Família Ampliada, que também deixam convidar a família para o acervo.</p>
       <p>Suas memórias continuam todas aqui, na Biblioteca e na Linha do tempo.</p>
       <div className="mm-bloq-acoes">
         <Link className="btn btn-p" para={ROTAS.planos}><Icone nome="estrela" />Ver os planos Família</Link>
@@ -181,20 +182,21 @@ function LinhaDoTempo({ itens, onAbrir }) {
  * Os filtros (ano, década, intervalo, fase da vida, ocasião, pessoa) valem para as duas.
  * Aba e pasta ficam no endereço (?aba=biblioteca&pasta=albuns): voltar de um álbum cai no mesmo lugar.
  */
-export default function Historia({ memorias, guardadas, comentarios, onComentar, onReagir, onApagarComentario, onConfirmar, onMudarMemoria, onGuardada, onAviso, onExcluir, onEditarDemo }) {
+export default function Historia({ real, memorias, guardadas, comentarios, onComentar, onReagir, onApagarComentario, onConfirmar, onMudarMemoria, onGuardada, onAviso, onExcluir, onEditarDemo }) {
   const q = new URLSearchParams(window.location.search);
   // o feed da família só existe nos planos Família: sem ele, a página abre na Biblioteca
-  const temFeed = feedLiberado();
-  const [aba, setAbaEstado] = useState(["biblioteca", "linha"].includes(q.get("aba")) ? q.get("aba") : temFeed ? "feed" : "biblioteca");
+  const temFeed = feedLiberado() || (real && sessao.familias.some(f => f.papel !== "dona"));
+  const [aba, setAbaEstado] = useState(["feed", "biblioteca", "linha"].includes(q.get("aba")) ? q.get("aba") : temFeed ? "feed" : "biblioteca");
   const [pasta, setPastaEstado] = useState(PASTAS.has(q.get("pasta")) ? q.get("pasta") : null);
   const [filtro, setFiltro] = useState(FILTRO_VAZIO);
   const [aberta, setAberta] = useState(null); // memória aberta por cima (as da demonstração não têm página própria)
   const itens = useMemo(() => juntarMemorias(memorias, guardadas), [memorias, guardadas]);
-  const filtrados = filtrar(itens, filtro);
+  const itensDoFeed = itens.filter((x) => x.visibilidade === "familia");
+  const filtrados = filtrar(aba === "feed" ? itensDoFeed : itens, filtro);
   const n = contarPorCategoria(filtrados);
   const pastas = CATEGORIAS.filter(([k]) => n[k] > 0);
   const lembrar = (endereco) => window.history.replaceState(window.history.state, "", endereco);
-  const setAba = (a) => { setAbaEstado(a); setPastaEstado(null); lembrar(a === "feed" ? ROTAS.historia : `${ROTAS.historia}?aba=${a}`); };
+  const setAba = (a) => { setAbaEstado(a); setPastaEstado(null); lembrar(`${ROTAS.historia}?aba=${a}`); };
   const setPasta = (p) => { setPastaEstado(p); lembrar(`${ROTAS.historia}?aba=biblioteca${p ? `&pasta=${p}` : ""}`); window.scrollTo(0, 0); };
 
   // quem está: na demonstração muda na tela; numa memória guardada, fica guardado no aparelho
@@ -227,10 +229,10 @@ export default function Historia({ memorias, guardadas, comentarios, onComentar,
     <div className="c-wrap mm">
       <header className="mm-topo">
         <h1 className="mm-titulo-pg" tabIndex={-1}>Minhas memórias</h1>
-        <p>{plural(itens.length)} guardadas.</p>
+        <p>{plural(itens.length)} {itens.length === 1 ? "guardada" : "guardadas"}.</p>
       </header>
 
-      {itens.length === 0 ? (
+      {itens.length === 0 && !real ? (
         <p className="hs-vazio">Ainda não há lembranças guardadas. Toque em “Guardar” para começar.</p>
       ) : (
         <>
@@ -252,17 +254,18 @@ export default function Historia({ memorias, guardadas, comentarios, onComentar,
             </p>
           </div>
 
-          {!(aba === "feed" && !temFeed) && <Filtros itens={itens} f={filtro} onMudar={setFiltro} />}
+          {!(aba === "feed" && (!temFeed || real)) && <Filtros itens={aba === "feed" ? itensDoFeed : itens} f={filtro} onMudar={setFiltro} />}
 
           {aba === "feed" && !temFeed && <FeedBloqueado onBiblioteca={() => setAba("biblioteca")} />}
 
-          {aba === "feed" && temFeed && (
+          {aba === "feed" && temFeed && real && <FeedFamilia completo />}
+          {aba === "feed" && temFeed && !real && (
             filtrados.length ? (
               <div className="mm-feed-lado">
                 <div className="mm-feed">{filtrados.map(publicacao)}</div>
-                <LadoDoFeed itens={itens} comentarios={comentarios} />
+                <LadoDoFeed itens={itensDoFeed} comentarios={comentarios} />
               </div>
-            ) : vazio
+            ) : <p className="hs-vazio">Nenhuma memória compartilhada com a família corresponde a esta seleção. Suas memórias privadas continuam na Biblioteca.</p>
           )}
 
           {aba === "linha" && (
@@ -285,7 +288,7 @@ export default function Historia({ memorias, guardadas, comentarios, onComentar,
                   ))}
                 </ul>
               </nav>
-            ) : vazio
+            ) : <p className="hs-vazio">Nenhuma memória compartilhada com a família corresponde a esta seleção. Suas memórias privadas continuam na Biblioteca.</p>
           )}
 
           {aba === "biblioteca" && pasta && (

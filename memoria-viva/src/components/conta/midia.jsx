@@ -25,13 +25,13 @@ function useFalhou(url) {
 }
 
 /** Miniatura quadrada da foto. */
-export function Miniatura({ arq, alt = "", className = "" }) {
+export function Miniatura({ arq, alt = "", className = "", mostrarAviso = false }) {
   const r = useArquivo(arq, true);
   const [falhou, falhar] = useFalhou(r?.url);
   return (
     <span className={`mi ${className}`}>
       {r && !falhou ? <img src={r.url} alt={alt} loading="lazy" onError={falhar} /> : <Icone nome="foto" tam={30} />}
-      {falhou && <span className="sr">Arquivo indisponível</span>}
+      {(falhou || !arq) && <span className={mostrarAviso ? "ff-foto-aviso" : "sr"}>Foto indisponível neste momento.</span>}
     </span>
   );
 }

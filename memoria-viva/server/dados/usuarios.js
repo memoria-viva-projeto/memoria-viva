@@ -18,7 +18,7 @@ export async function buscarSenha(db, idUsuario) {
 
 /** Marca a conta para ser apagada daqui a `dias` dias. Devolve a data marcada (UTC). */
 export async function marcarParaApagar(db, idUsuario, dias) {
-  await db.execute("UPDATE usuario SET apagar_em = UTC_TIMESTAMP() + INTERVAL ? DAY WHERE id_usuario = ?", [dias, idUsuario]);
+  await db.execute("UPDATE usuario SET apagar_em = CURRENT_TIMESTAMP + (?::integer * INTERVAL '1 day') WHERE id_usuario = ?", [dias, idUsuario]);
   const [[u]] = await db.execute("SELECT apagar_em FROM usuario WHERE id_usuario = ?", [idUsuario]);
   return u.apagar_em;
 }
@@ -30,13 +30,13 @@ export async function desmarcarApagar(db, idUsuario) {
 
 /** Contas cujo prazo para desistir já acabou. */
 export async function listarParaApagar(db) {
-  const [linhas] = await db.execute("SELECT id_usuario FROM usuario WHERE apagar_em IS NOT NULL AND apagar_em <= UTC_TIMESTAMP()");
+  const [linhas] = await db.execute("SELECT id_usuario FROM usuario WHERE apagar_em IS NOT NULL AND apagar_em <= CURRENT_TIMESTAMP");
   return linhas.map((l) => l.id_usuario);
 }
 
 export async function criar(db, { nome, email, senhaHash, idPlano, ciclo = null }) {
   const [r] = await db.execute(
-    "INSERT INTO usuario (nome, email, senha_hash, id_plano, ciclo_plano, plano_desde) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())",
+    "INSERT INTO usuario (nome, email, senha_hash, id_plano, ciclo_plano, plano_desde) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP) RETURNING id_usuario AS id",
     [nome, email, senhaHash, idPlano, ciclo],
   );
   return r.insertId;

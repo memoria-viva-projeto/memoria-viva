@@ -95,7 +95,7 @@ describe.skipIf(!inject("temBanco"))("arquivos e memórias com fotos (com banco)
       expect(b.status).toBe(200);
       expect(b.body.equals(conteudo)).toBe(true);
       expect(b.headers["content-type"]).toBe("image/jpeg");
-      expect(b.headers["cache-control"]).toBe("private, no-cache");
+      expect(b.headers["cache-control"]).toBe("private, no-store");
       expect(b.headers["x-content-type-options"]).toBe("nosniff");
       // sem miniatura, a foto inteira serve como miniatura
       expect((await baixar(helena, r.body.id, true)).body.equals(conteudo)).toBe(true);
@@ -141,7 +141,7 @@ describe.skipIf(!inject("temBanco"))("arquivos e memórias com fotos (com banco)
     it("espaço do plano: quando acaba, recusa (507) e não guarda nada", async () => {
       const ana = await cadastrar("Ana"); // plano Grátis: 1 GB
       await pool.execute(
-        "INSERT INTO arquivo (id_familia, tipo, mime, tamanho_bytes, enviado_por) VALUES (?, 'foto', 'image/jpeg', ?, ?)",
+        "INSERT INTO arquivo (id_familia, tipo, mime, tamanho_bytes, enviado_por) VALUES (?, 'foto', 'image/jpeg', ?, ?) RETURNING id_arquivo AS id",
         [ana.idFamilia, Math.floor(1 * 1024 ** 3) - 50, ana.idUsuario],
       );
       const antes = (await arm.listar()).length;
@@ -200,24 +200,28 @@ describe.skipIf(!inject("temBanco"))("arquivos e memórias com fotos (com banco)
   });
 
   describe("quem vê cada arquivo", () => {
-    let solta, naMemoria, noRascunho;
+    let solta, naMemoria, noRascunho, privada;
 
     beforeAll(async () => {
       solta = (await subir(helena, JPEG())).body.id;
       naMemoria = (await subir(helena, JPEG())).body.id;
       noRascunho = (await subir(helena, JPEG())).body.id;
-      await novaMemoria(helena, { tipo: "foto", titulo: "Praia", itens: [foto(naMemoria)] });
+      privada = (await subir(helena, JPEG())).body.id;
+      await novaMemoria(helena, { tipo: "foto", titulo: "Privada", itens: [foto(privada)] });
+      await novaMemoria(helena, { tipo: "foto", titulo: "Praia", visibilidade: "familia", itens: [foto(naMemoria)] });
       await novaMemoria(helena, { tipo: "foto", titulo: "Ainda escrevendo", status: "rascunho", itens: [foto(noRascunho)] });
     });
 
     it("a dona vê todos os do acervo, inclusive os que ainda não usou", async () => {
-      for (const id of [solta, naMemoria, noRascunho]) expect((await baixar(helena, id)).status).toBe(200);
+      for (const id of [solta, naMemoria, noRascunho, privada]) expect((await baixar(helena, id)).status).toBe(200);
     });
 
     it("o membro vê só os de memórias confirmadas", async () => {
       expect((await baixar(clara, naMemoria)).status).toBe(200);
       expect((await baixar(clara, solta)).status).toBe(404);
       expect((await baixar(clara, noRascunho)).status).toBe(404);
+      expect((await baixar(clara, privada)).status).toBe(404);
+      expect((await como(clara).get(`/api/arquivos/${privada}?mini=1`)).status).toBe(404);
     });
 
     it("trocando o número: quem é de fora não vê nada (404, igual a um número que não existe)", async () => {
@@ -345,7 +349,7 @@ describe.skipIf(!inject("temBanco"))("arquivos e memórias com fotos (com banco)
       const novo = (await subir(helena, JPEG())).body.id;
       const usado = (await subir(helena, JPEG())).body.id;
       await novaMemoria(helena, { tipo: "foto", itens: [foto(usado)] });
-      await pool.execute("UPDATE arquivo SET criado_em = UTC_TIMESTAMP() - INTERVAL 25 HOUR WHERE id_arquivo IN (?, ?)", [velho, usado]);
+      await pool.execute("UPDATE arquivo SET criado_em = CURRENT_TIMESTAMP - INTERVAL '25 hour' WHERE id_arquivo IN (?, ?)", [velho, usado]);
       const localVelho = await localNoDisco(velho);
       // um arquivo no disco sem linha no banco (o banco caiu depois de gravar), de 2 dias atrás
       const solto = await arm.gravar(Readable.from([JPEG()]), { limite: 1000, subpasta: `familias/${helena.idFamilia}` });
@@ -368,12 +372,14 @@ describe.skipIf(!inject("temBanco"))("arquivos e memórias com fotos (com banco)
   describe("qual armazenamento usar (tabela configuracao)", () => {
     const mudar = (chave, valor) => pool.execute("UPDATE configuracao SET valor = ? WHERE chave = ?", [valor, chave]);
     afterAll(async () => {
-      await mudar("armazenamento", "local");
+      await mudar("armazenamento", "postgres");
       await mudar("s3_bucket", null);
       await mudar("s3_regiao", null);
     });
 
-    it("local por padrão; s3 com o bucket da tabela; s3 sem bucket ou tipo desconhecido: erro claro", async () => {
+    it("postgres por padrão; local opcional; s3 com bucket; tipo desconhecido: erro claro", async () => {
+      expect((await armazenamentoConfigurado(pool, config)).tipo).toBe("postgres");
+      await mudar("armazenamento", "local");
       expect((await armazenamentoConfigurado(pool, config)).tipo).toBe("local");
       await mudar("armazenamento", "s3");
       await expect(armazenamentoConfigurado(pool, config)).rejects.toThrow(/s3_bucket/);
@@ -390,4 +396,52 @@ describe.skipIf(!inject("temBanco"))("arquivos e memórias com fotos (com banco)
       expect(l.map((x) => x.chave).sort()).toEqual(["armazenamento", "s3_bucket", "s3_endereco", "s3_regiao"]);
     });
   });
+  describe("publicação pelo acervo da sessão", () => {
+    it("guarda fotos privadas e de feed, sem enviar idFamilia, e mantém a separação real", async () => {
+      const feitas = {};
+      for (const visibilidade of ["so_eu", "familia"]) {
+        const a = await como(helena).post("/api/meu-acervo/arquivos?tipo=foto")
+          .set("X-MV-Conta", String(helena.idUsuario)).set("Content-Type", "image/jpeg").send(JPEG());
+        expect(a.status, JSON.stringify(a.body)).toBe(201);
+        await como(helena).put(`/api/arquivos/${a.body.id}/miniatura`).set("Content-Type", "image/jpeg").send(JPEG(20)).expect(200);
+        const r = await como(helena).post("/api/meu-acervo/memorias")
+          .set("X-MV-Conta", String(helena.idUsuario))
+          .send({ tipo: "foto", titulo: `Teste ${visibilidade}`, visibilidade, itens: [foto(a.body.id)], capa: a.body.id });
+        expect(r.status, JSON.stringify(r.body)).toBe(201);
+        expect(r.body.visibilidade).toBe(visibilidade);
+        feitas[visibilidade] = { id: r.body.id, arquivo: a.body.id };
+      }
+      const lista = await como(helena).get("/api/meu-acervo/memorias");
+      expect(lista.status).toBe(200);
+      expect(lista.body.memorias.map((m) => m.id)).toEqual(expect.arrayContaining(Object.values(feitas).map((m) => m.id)));
+      const linha = await como(helena).get("/api/meu-acervo/linha?limite=60");
+      expect(linha.status).toBe(200);
+      expect(linha.body.memorias.map((m) => m.id)).toEqual(expect.arrayContaining(Object.values(feitas).map((m) => m.id)));
+      const membro = await como(clara).get(`/api/familias/${helena.idFamilia}/memorias`);
+      expect(membro.status).toBe(200);
+      expect(membro.body.memorias.map((m) => m.id)).toContain(feitas.familia.id);
+      expect(membro.body.memorias.map((m) => m.id)).not.toContain(feitas.so_eu.id);
+      expect((await baixar(clara, feitas.so_eu.arquivo)).status).toBe(404);
+      expect((await baixar(clara, feitas.familia.arquivo)).status).toBe(200);
+      expect((await baixar(beto, feitas.familia.arquivo)).status).toBe(404);
+    });
+    it("convidada guarda no próprio acervo, não no acervo da anfitriã", async () => {
+      const a = await como(clara).post("/api/meu-acervo/arquivos?tipo=foto")
+        .set("X-MV-Conta", String(clara.idUsuario)).set("Content-Type", "image/jpeg").send(JPEG());
+      expect(a.status).toBe(201);
+      const r = await como(clara).post("/api/meu-acervo/memorias")
+        .send({ tipo: "foto", titulo: "Foto pessoal da Clara", visibilidade: "so_eu", itens: [foto(a.body.id)] });
+      expect(r.status).toBe(201);
+      expect((await localNoDisco(a.body.id)).subpasta).toBe(`familias/${clara.idFamilia}`);
+      expect((await como(helena).get(`/api/memorias/${r.body.id}`)).status).toBe(404);
+      expect((await subir(clara, JPEG(), { idFamilia: helena.idFamilia })).status).toBe(404);
+    });
+    it("aba com outra conta aberta não grava na conta atual", async () => {
+      const r = await como(helena).post("/api/meu-acervo/arquivos?tipo=foto")
+        .set("X-MV-Conta", String(clara.idUsuario)).set("Content-Type", "image/jpeg").send(JPEG());
+      expect(r.status).toBe(409);
+      expect(r.body.erro.codigo).toBe("CONTA_ALTERADA");
+    });
+  });
+
 });

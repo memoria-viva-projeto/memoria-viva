@@ -59,8 +59,8 @@ export const PLANOS_RESERVA = [
     "descricao": "Para a família toda ver o acervo e lembrar junto.",
     "recursos": [
       "Árvore da memória, pergunta do dia, biblioteca e linha do tempo",
-      "Convide até 5 pessoas da família para ver o acervo e a árvore",
-      "Feed da família, com os comentários de todos",
+      "Até 5 pessoas no acervo (incluindo você): árvore e memórias compartilhadas",
+      "Feed de memórias compartilhadas da família",
       "O espaço é compartilhado pelo acervo"
     ],
     "emBreve": [
@@ -83,7 +83,7 @@ export const PLANOS_RESERVA = [
     "descricao": "Para famílias grandes, com vários ramos.",
     "recursos": [
       "Tudo do Família",
-      "Convide até 10 pessoas da família para ver o acervo e a árvore",
+      "Até 10 pessoas no acervo (incluindo você): árvore e memórias compartilhadas",
       "O espaço é compartilhado pelo acervo"
     ],
     "emBreve": [

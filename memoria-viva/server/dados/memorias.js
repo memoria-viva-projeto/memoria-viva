@@ -25,16 +25,16 @@ export async function idDonaDaFamilia(db, { idFamilia, idUsuario }) {
 export async function papelNaFamilia(db, { idFamilia, idUsuario }) {
   const [l] = await db.execute(
     `SELECT eu.id_pessoa, eu.papel FROM pessoa eu WHERE eu.id_familia = ? AND ${SQL_MEMBRO}
-      ORDER BY eu.papel = 'dona' DESC LIMIT 1`,
+      ORDER BY eu.papel = 'dona' DESC NULLS LAST LIMIT 1`,
     [idFamilia, idUsuario],
   );
   return l[0] ? { idPessoa: l[0].id_pessoa, papel: l[0].papel } : null;
 }
 
 // colunas de uma memória (as mesmas para abrir uma e para listar várias)
-const COLUNAS = `m.id_memoria, m.id_familia, m.tipo, m.titulo, m.descricao, m.lugar, m.status,
+const COLUNAS = `m.id_memoria, m.id_familia, m.tipo, m.titulo, m.descricao, m.lugar, m.status, m.visibilidade,
             m.criada_em, m.confirmada_em, m.atualizada_em, m.id_capa, m.versao,
-            autor.id_pessoa AS autor_id, autor.nome AS autor_nome, autor.nome_completo AS autor_nome_completo,
+            autor.id_usuario AS autor_usuario, autor.id_pessoa AS autor_id, autor.nome AS autor_nome, autor.nome_completo AS autor_nome_completo,
             m.data_modo, m.data_dia, m.data_mes, m.data_ano, m.data_ano_fim, m.data_aprox`;
 
 /** A memória, só se a conta for dona do acervo dela. Senão, null (para quem pergunta, é como se não existisse). */
@@ -58,7 +58,7 @@ export async function buscarSeMembro(db, { idMemoria, idUsuario }) {
   const [l] = await db.execute(
     `SELECT ${COLUNAS}
        FROM memoria m
-       JOIN pessoa eu    ON eu.id_familia = m.id_familia AND ${SQL_MEMBRO} AND (eu.papel = 'dona' OR m.status <> 'rascunho')
+       JOIN pessoa eu    ON eu.id_familia = m.id_familia AND ${SQL_MEMBRO} AND (eu.papel = 'dona' OR (m.status = 'confirmada' AND m.visibilidade = 'familia'))
        JOIN pessoa autor ON autor.id_pessoa = m.enviada_por
       WHERE m.id_memoria = ?
       LIMIT 1`,
@@ -77,12 +77,29 @@ export async function listarDaFamilia(db, { idFamilia, limite, antesDe, comRascu
     `SELECT ${COLUNAS}
        FROM memoria m
        JOIN pessoa autor ON autor.id_pessoa = m.enviada_por
-      WHERE m.id_familia = ? ${comRascunhos ? "" : "AND m.status <> 'rascunho'"} ${antesDe ? "AND m.id_memoria < ?" : ""}
+      WHERE m.id_familia = ? ${comRascunhos ? "" : "AND m.status = 'confirmada' AND m.visibilidade = 'familia'"} ${antesDe ? "AND m.id_memoria < ?" : ""}
       ORDER BY m.id_memoria DESC
       LIMIT ${Number(limite) + 1}`,
     antesDe ? [idFamilia, antesDe] : [idFamilia],
   );
   return l;
+}
+
+/** Feed de todos os acervos em que a conta tem vínculo ativo; nunca inclui privadas/rascunhos. */
+export async function listarFeed(db, { idUsuario, limite, antesDe, acervo, minhas }) {
+  const [linhas] = await db.execute(
+    `SELECT ${COLUNAS}, f.nome AS familia_nome,
+      EXISTS (SELECT 1 FROM pessoa d WHERE d.id_familia = m.id_familia AND d.id_usuario = ? AND d.papel = 'dona' AND d.removida_em IS NULL) AS minha_familia
+     FROM memoria m JOIN familia f ON f.id_familia = m.id_familia
+       JOIN pessoa autor ON autor.id_pessoa = m.enviada_por
+     WHERE m.status = 'confirmada' AND m.visibilidade = 'familia'
+       AND EXISTS (SELECT 1 FROM pessoa eu WHERE eu.id_familia = m.id_familia AND eu.id_usuario = ? AND eu.removida_em IS NULL)
+       ${antesDe ? "AND m.id_memoria < ?" : ""}
+       ${acervo ? "AND m.id_familia = ?" : ""}
+       ${minhas ? "AND autor.id_usuario = ?" : ""}
+     ORDER BY m.id_memoria DESC LIMIT ?`,
+    [idUsuario, idUsuario, ...(antesDe ? [antesDe] : []), ...(acervo ? [acervo] : []), ...(minhas ? [idUsuario] : []), limite + 1]);
+  return linhas;
 }
 
 // ---------- linha da vida ----------
@@ -97,10 +114,10 @@ export async function listarDaFamilia(db, { idFamilia, limite, antesDe, comRascu
 
 // `d` = prefixo das colunas da data: "m.data_" (a memória) ou "it.data_" (uma foto dela)
 const chaveDe = (d) => `(CASE WHEN ${d}modo IS NULL OR ${d}modo = 'naosei' OR ${d}ano IS NULL THEN NULL ELSE
-    (${d}ano * 10000 + IF(${d}modo IN ('dia', 'mes'), COALESCE(${d}mes, 0) * 100, 0) + IF(${d}modo = 'dia', COALESCE(${d}dia, 0), 0)) * 10
-    + CASE ${d}modo WHEN 'dia' THEN IF(${d}dia IS NULL, IF(${d}mes IS NULL, 2, 1), 0)
-                    WHEN 'mes' THEN IF(${d}mes IS NULL, 2, 1)
-                    WHEN 'ano' THEN IF(${d}aprox, 3, 2)
+    (${d}ano * 10000 + CASE WHEN ${d}modo IN ('dia', 'mes') THEN COALESCE(${d}mes, 0) * 100 ELSE 0 END + CASE WHEN ${d}modo = 'dia' THEN COALESCE(${d}dia, 0) ELSE 0 END) * 10
+    + CASE ${d}modo WHEN 'dia' THEN CASE WHEN ${d}dia IS NULL THEN CASE WHEN ${d}mes IS NULL THEN 2 ELSE 1 END ELSE 0 END
+                    WHEN 'mes' THEN CASE WHEN ${d}mes IS NULL THEN 2 ELSE 1 END
+                    WHEN 'ano' THEN CASE WHEN ${d}aprox THEN 3 ELSE 2 END
                     WHEN 'periodo' THEN 4
                     ELSE 5 END
   END)`;
@@ -109,10 +126,10 @@ const ORDEM = `COALESCE(${chaveDe("m.data_")}, (SELECT MIN(${chaveDe("it.data_")
 
 // a data (da memória ou de uma foto dela) cobre um ano / uma década / um intervalo? (mesma regra dos filtros da tela)
 const ANOS_CERTOS = (d) => `${d}modo IN ('dia', 'mes', 'ano', 'periodo') AND ${d}ano IS NOT NULL`;
-const FIM = (d) => `IF(${d}modo = 'periodo', COALESCE(${d}ano_fim, ${d}ano), ${d}ano)`;
+const FIM = (d) => `(CASE WHEN ${d}modo = 'periodo' THEN COALESCE(${d}ano_fim, ${d}ano) ELSE ${d}ano END)`;
 const cobre = {
   ano: (d) => `(${ANOS_CERTOS(d)} AND ${d}ano <= ? AND ${FIM(d)} >= ?)`,
-  decada: (d) => `((${ANOS_CERTOS(d)} AND ${d}ano <= ? + 9 AND ${FIM(d)} >= ?) OR (${d}modo = 'decada' AND ${d}ano = ?))`,
+  decada: (d) => `((${ANOS_CERTOS(d)} AND ${d}ano <= ?::integer + 9 AND ${FIM(d)} >= ?) OR (${d}modo = 'decada' AND ${d}ano = ?))`,
   intervalo: (d) => `((${ANOS_CERTOS(d)} AND ${d}ano <= ? AND ${FIM(d)} >= ?) OR (${d}modo = 'decada' AND ${d}ano <= ? AND ${d}ano + 9 >= ?))`,
 };
 // na memória OU em alguma foto dela
@@ -155,14 +172,14 @@ function filtrosDaLinha(f) {
  * e da página. depois: { grupo, ordem, id } da última memória da página anterior.
  * Devolve { linhas (memórias completas da página, já na ordem), total, proxima }.
  */
-export async function linhaDaFamilia(db, { idFamilia, limite, depois, filtros }) {
+export async function linhaDaFamilia(db, { idFamilia, limite, depois, filtros, somenteCompartilhadas = false }) {
   const f = filtrosDaLinha(filtros);
   const base = `FROM memoria m
-                WHERE m.id_familia = ? AND m.status = 'confirmada'${f.sql}`;
+                WHERE m.id_familia = ? AND m.status = 'confirmada'${somenteCompartilhadas ? " AND m.visibilidade = 'familia'" : ""}${f.sql}`;
   const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total ${base}`, [idFamilia, ...f.params]);
   const [chaves] = await db.query(
     `SELECT t.id_memoria, t.grupo, t.ordem FROM (
-       SELECT x.id_memoria, IF(x.o IS NULL, 1, 0) AS grupo, COALESCE(x.o, 0) AS ordem
+       SELECT x.id_memoria, CASE WHEN x.o IS NULL THEN 1 ELSE 0 END AS grupo, COALESCE(x.o, 0) AS ordem
          FROM (SELECT m.id_memoria, ${ORDEM} AS o ${base}) x
      ) t
      ${depois ? "WHERE (t.grupo, t.ordem, t.id_memoria) > (?, ?, ?)" : ""}
@@ -255,9 +272,9 @@ const COLUNAS_DATA = colunasDaData("data_");
 
 export async function criarMemoria(db, m) {
   const [r] = await db.execute(
-    `INSERT INTO memoria (id_familia, tipo, titulo, descricao, ${COLUNAS_DATA.join(", ")}, lugar, id_capa, enviada_por, status, confirmada_em)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${m.status === "confirmada" ? "UTC_TIMESTAMP()" : "NULL"})`,
-    [m.idFamilia, m.tipo, m.titulo, m.descricao, ...valoresDaData(m.data), m.lugar, m.capa ?? null, m.enviadaPor, m.status],
+    `INSERT INTO memoria (id_familia, tipo, titulo, descricao, ${COLUNAS_DATA.join(", ")}, lugar, id_capa, enviada_por, status, visibilidade, confirmada_em)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${m.status === "confirmada" ? "CURRENT_TIMESTAMP" : "NULL"}) RETURNING id_memoria AS id`,
+    [m.idFamilia, m.tipo, m.titulo, m.descricao, ...valoresDaData(m.data), m.lugar, m.capa ?? null, m.enviadaPor, m.status, m.visibilidade],
   );
   return r.insertId;
 }
@@ -267,7 +284,7 @@ export async function criarEtiquetas(db, idMemoria, lista) {
 }
 
 export async function criarPessoas(db, idMemoria, nomes) {
-  for (const nome of nomes) await db.execute("INSERT INTO memoria_pessoa (id_memoria, nome_livre) VALUES (?, ?)", [idMemoria, nome]);
+  for (const nome of nomes) await db.execute("INSERT INTO memoria_pessoa (id_memoria, nome_livre) VALUES (?, ?) RETURNING id_memoria_pessoa AS id", [idMemoria, nome]);
 }
 
 /**
@@ -282,8 +299,8 @@ export async function apagarMemoria(db, idMemoria) {
 
   // primeiro o que aponta para os itens, depois os itens, depois o resto (ordem das chaves estrangeiras)
   await db.execute("DELETE FROM sugestao_ia WHERE id_memoria = ?", [idMemoria]);
-  await db.execute("DELETE mc FROM marcacao mc JOIN item_memoria it ON it.id_item = mc.id_item WHERE it.id_memoria = ?", [idMemoria]);
-  await db.execute("DELETE ie FROM item_etiqueta ie JOIN item_memoria it ON it.id_item = ie.id_item WHERE it.id_memoria = ?", [idMemoria]);
+  await db.execute("DELETE FROM marcacao mc USING item_memoria it WHERE it.id_item = mc.id_item AND it.id_memoria = ?", [idMemoria]);
+  await db.execute("DELETE FROM item_etiqueta ie USING item_memoria it WHERE it.id_item = ie.id_item AND it.id_memoria = ?", [idMemoria]);
   for (const tabela of ["item_memoria", "memoria_pessoa", "memoria_etiqueta", "comentario", "reacao", "compartilhamento", "memoria"]) {
     await db.execute(`DELETE FROM ${tabela} WHERE id_memoria = ?`, [idMemoria]); // nome da tabela vem da lista fixa acima
   }
@@ -301,22 +318,22 @@ export async function criarItens(db, idMemoria, itens) {
   for (const [ordem, it] of itens.entries()) {
     const [r] = await db.execute(
       `INSERT INTO item_memoria (id_memoria, tipo, anexo, id_arquivo, ordem, legenda, ${COLUNAS_DATA.join(", ")}, lugar, observacao)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id_item AS id`,
       [idMemoria, it.tipo, it.anexo, it.idArquivo, ordem, it.legenda, ...valoresDaData(it.data), it.lugar, it.observacao],
     );
     for (const e of it.etiquetas) await db.execute("INSERT INTO item_etiqueta (id_item, etiqueta) VALUES (?, ?)", [r.insertId, e]);
     for (const k of it.marcas) {
-      await db.execute("INSERT INTO marcacao (id_item, nome_livre, pos_x, pos_y) VALUES (?, ?, ?, ?)", [r.insertId, k.nome, k.x, k.y]);
+      await db.execute("INSERT INTO marcacao (id_item, nome_livre, pos_x, pos_y) VALUES (?, ?, ?, ?) RETURNING id_marcacao AS id", [r.insertId, k.nome, k.x, k.y]);
     }
   }
 }
 
 /** Tira os itens, com marcações, etiquetas e palpites ligados a eles. */
 export async function limparItens(db, idMemoria) {
-  const doItem = "JOIN item_memoria it ON it.id_item = x.id_item WHERE it.id_memoria = ?";
-  await db.execute(`DELETE x FROM sugestao_ia x ${doItem}`, [idMemoria]);
-  await db.execute(`DELETE x FROM marcacao x ${doItem}`, [idMemoria]);
-  await db.execute(`DELETE x FROM item_etiqueta x ${doItem}`, [idMemoria]);
+  const doItem = "USING item_memoria it WHERE it.id_item = x.id_item AND it.id_memoria = ?";
+  await db.execute(`DELETE FROM sugestao_ia x ${doItem}`, [idMemoria]);
+  await db.execute(`DELETE FROM marcacao x ${doItem}`, [idMemoria]);
+  await db.execute(`DELETE FROM item_etiqueta x ${doItem}`, [idMemoria]);
   await db.execute("DELETE FROM item_memoria WHERE id_memoria = ?", [idMemoria]);
 }
 
@@ -324,7 +341,7 @@ export async function limparItens(db, idMemoria) {
 
 /** Trava a memória até o fim da transação e devolve tipo, status e capa atuais. */
 export async function travar(db, idMemoria) {
-  const [[m]] = await db.execute("SELECT id_memoria, id_familia, tipo, status, id_capa, versao FROM memoria WHERE id_memoria = ? FOR UPDATE", [idMemoria]);
+  const [[m]] = await db.execute("SELECT id_memoria, id_familia, tipo, status, visibilidade, id_capa, versao FROM memoria WHERE id_memoria = ? FOR UPDATE", [idMemoria]);
   return m || null;
 }
 
@@ -335,12 +352,12 @@ export async function travar(db, idMemoria) {
 export async function atualizarMemoria(db, idMemoria, m) {
   const comCapa = m.capa !== undefined;
   await db.execute(
-    `UPDATE memoria SET titulo = ?, descricao = ?, ${COLUNAS_DATA.map((c) => `${c} = ?`).join(", ")}, lugar = ?, status = ?,
-            confirmada_em = IF(? = 'confirmada', COALESCE(confirmada_em, UTC_TIMESTAMP()), NULL),
+    `UPDATE memoria SET titulo = ?, descricao = ?, ${COLUNAS_DATA.map((c) => `${c} = ?`).join(", ")}, lugar = ?, status = ?, visibilidade = ?,
+            confirmada_em = CASE WHEN ? = 'confirmada' THEN COALESCE(confirmada_em, CURRENT_TIMESTAMP) ELSE NULL END,
             ${comCapa ? "id_capa = ?," : ""}
-            atualizada_em = UTC_TIMESTAMP(), versao = versao + 1
+            atualizada_em = CURRENT_TIMESTAMP, versao = versao + 1
       WHERE id_memoria = ?`,
-    [m.titulo, m.descricao, ...valoresDaData(m.data), m.lugar, m.status, m.status, ...(comCapa ? [m.capa] : []), idMemoria],
+    [m.titulo, m.descricao, ...valoresDaData(m.data), m.lugar, m.status, m.visibilidade, m.status, ...(comCapa ? [m.capa] : []), idMemoria],
   );
 }
 

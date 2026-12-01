@@ -1,37 +1,37 @@
-// Roda uma vez antes de todos os testes: recria o banco DE TESTE do zero e aplica as migrações.
-// Só mexe no banco cujo nome termina em "_teste" (DB_NOME_TESTE). O seu banco de verdade não é tocado.
-// Se não houver MySQL configurado, avisa e os testes de banco são pulados (os outros rodam).
+// Antes de todos os testes, cria um banco NOVO com nome único, aplica migrações, e remove só
+// o banco que esta execução criou. Não apaga o banco configurado nem o de outras execuções.
 import { lerConfig } from "../config.js";
 import { conectarServidor, migrar } from "../migracoes.js";
+import { bancosDaRodada, nomeDaRodada } from "./bancos-isolados.js";
 
 export default async function preparar({ provide }) {
-  try {
-    process.loadEnvFile(process.env.MV_ENV_ARQUIVO || ".env.local");
-  } catch {
-    /* sem arquivo */
-  }
+  try { process.loadEnvFile(process.env.MV_ENV_ARQUIVO || ".env.local"); } catch { /* sem arquivo */ }
   process.env.NODE_ENV = "test";
+  provide("temBanco", false);
+  provide("nomeBancoTeste", null);
 
-  let config;
+  let admin, bancos;
+  const limpar = async () => {
+    try { await bancos?.limpar(); }
+    finally { await admin?.end(); admin = null; }
+  };
   try {
-    config = lerConfig();
-  } catch (e) {
-    console.warn(`\n⚠ Testes de banco PULADOS: ${e.message.split("\n")[0]}\n`);
-    provide("temBanco", false);
-    return;
-  }
-
-  const nome = config.banco.database;
-  if (!/_teste$/.test(nome)) throw new Error(`Por segurança, o banco de teste precisa terminar em _teste (veio "${nome}").`);
-
-  try {
-    const conn = await conectarServidor(config.banco);
-    await conn.query(`DROP DATABASE IF EXISTS \`${nome}\``); // só o banco _teste
-    await conn.end();
-    await migrar(config.banco, { log: () => {} });
+    const config = lerConfig();
+    const nome = nomeDaRodada(config.banco.database);
+    const principal = lerConfig({ ...process.env, NODE_ENV: "development" }).banco.database;
+    const banco = { ...config.banco, database: nome };
+    admin = await conectarServidor(banco);
+    bancos = bancosDaRodada(admin, principal);
+    await bancos.criar(nome);
+    await migrar(banco, { log: () => {} });
+    provide("nomeBancoTeste", nome);
     provide("temBanco", true);
+    console.log(`Banco de teste isolado: ${nome}`);
+    return limpar;
   } catch (e) {
-    console.warn(`\n⚠ Testes de banco PULADOS: não consegui preparar ${nome} (${e.code || e.message}).\n`);
-    provide("temBanco", false);
+    try { await limpar(); }
+    catch (limpeza) { console.warn(`⚠ ${limpeza.message}`); }
+    console.warn(`\n⚠ Testes de banco PULADOS: ${e.code || e.message.split("\n")[0]}.\n`);
+    if (process.env.MV_EXIGIR_BANCO === "sim") throw e;
   }
 }

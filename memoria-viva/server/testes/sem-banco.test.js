@@ -1,4 +1,4 @@
-// Testes que NÃO precisam de MySQL: validação, senha, token, configuração e formato dos erros.
+// Testes que NÃO precisam de PostgreSQL: validação, senha, token, configuração e formato dos erros.
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { criarApp } from "../app.js";

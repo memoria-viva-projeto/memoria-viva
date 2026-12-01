@@ -1,4 +1,4 @@
-// Cadastro, login, sessão e saída contra o MySQL de teste.
+// Cadastro, login, sessão e saída contra o PostgreSQL de teste.
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { hashToken } from "../servicos/token.js";
@@ -121,7 +121,7 @@ describe.skipIf(!inject("temBanco"))("contas (com banco)", () => {
 
     it("sessão vencida → 401", async () => {
       const { token } = await cadastrar();
-      await pool.execute("UPDATE sessao SET expira_em = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE token_hash = ?", [hashToken(token)]);
+      await pool.execute("UPDATE sessao SET expira_em = CURRENT_TIMESTAMP - INTERVAL '1 minute' WHERE token_hash = ?", [hashToken(token)]);
       const r = await comCookie(app, token).get("/api/auth/sessao");
       expect(r.status).toBe(401);
     });
@@ -129,12 +129,12 @@ describe.skipIf(!inject("temBanco"))("contas (com banco)", () => {
     it("usar a sessão renova a validade", async () => {
       const { token } = await cadastrar();
       await pool.execute(
-        "UPDATE sessao SET ultimo_uso_em = UTC_TIMESTAMP() - INTERVAL 2 HOUR, expira_em = UTC_TIMESTAMP() + INTERVAL 1 DAY WHERE token_hash = ?",
+        "UPDATE sessao SET ultimo_uso_em = CURRENT_TIMESTAMP - INTERVAL '2 hour', expira_em = CURRENT_TIMESTAMP + INTERVAL '1 day' WHERE token_hash = ?",
         [hashToken(token)],
       );
       expect((await comCookie(app, token).get("/api/auth/sessao")).status).toBe(200);
       const [[s]] = await pool.execute(
-        "SELECT TIMESTAMPDIFF(DAY, UTC_TIMESTAMP(), expira_em) AS dias FROM sessao WHERE token_hash = ?",
+        "SELECT FLOOR(EXTRACT(EPOCH FROM (expira_em - CURRENT_TIMESTAMP)) / 86400)::integer AS dias FROM sessao WHERE token_hash = ?",
         [hashToken(token)],
       );
       expect(s.dias).toBeGreaterThanOrEqual(config.sessaoDias - 1);
@@ -143,7 +143,7 @@ describe.skipIf(!inject("temBanco"))("contas (com banco)", () => {
     it("faxina geral apaga só as sessões vencidas", async () => {
       const vencida = await cadastrar();
       const valida = await cadastrar();
-      await pool.execute("UPDATE sessao SET expira_em = UTC_TIMESTAMP() - INTERVAL 1 DAY WHERE token_hash = ?", [hashToken(vencida.token)]);
+      await pool.execute("UPDATE sessao SET expira_em = CURRENT_TIMESTAMP - INTERVAL '1 day' WHERE token_hash = ?", [hashToken(vencida.token)]);
       expect(await apagarTodasVencidas(pool)).toBeGreaterThanOrEqual(1);
       const existe = async (t) => (await pool.execute("SELECT COUNT(*) AS n FROM sessao WHERE token_hash = ?", [hashToken(t)]))[0][0].n;
       expect(await existe(vencida.token)).toBe(0);

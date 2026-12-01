@@ -1,5 +1,6 @@
 // Configuração do servidor, lida das variáveis de ambiente (arquivo .env.local, que não vai para o git).
 // Tudo passa por uma validação: se faltar algo obrigatório, o servidor nem sobe e diz o que falta.
+import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,11 +11,13 @@ const Esquema = z.object({
   API_PORTA: z.coerce.number().int().positive().default(3001),
 
   DB_HOST: z.string().default("localhost"),
-  DB_PORTA: z.coerce.number().int().positive().default(3306),
-  DB_USUARIO: z.string().min(1, "Preencha DB_USUARIO no .env.local (ex.: root)."),
+  DB_PORTA: z.coerce.number().int().positive().default(5432),
+  DB_USUARIO: z.string().min(1, "Preencha DB_USUARIO no .env.local (ex.: postgres)."),
   DB_SENHA: z.string().default(""),
+  DB_SSL: z.enum(["sim", "nao"]).default("nao"),
+  DB_SSL_CA: z.string().optional(),
   DB_NOME: z.string().regex(/^[A-Za-z0-9_]+$/, "DB_NOME só pode ter letras, números e _.").default("memoria_viva"),
-  // banco só dos testes: é apagado e recriado a cada "npm test", por isso o nome precisa terminar em _teste
+  // Nome-base dos bancos descartáveis gerados a cada "npm test". Deve terminar em _teste.
   DB_NOME_TESTE: z.string().regex(/^[A-Za-z0-9_]+_teste$/, "DB_NOME_TESTE precisa terminar em _teste.").default("memoria_viva_teste"),
 
   SESSAO_DIAS: z.coerce.number().int().positive().default(14),
@@ -22,6 +25,9 @@ const Esquema = z.object({
   // onde ficam as fotos. FORA da pasta public/: lá, qualquer um abriria sem login.
   // Vazio: a pasta "armazenamento" do projeto (e, nos testes, uma pasta temporária que é apagada depois).
   ARQUIVOS_PASTA: z.string().optional(),
+  GEMINI_API_KEY: z.string().trim().optional(),
+  GEMINI_MODELO: z.enum(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]).default("gemini-3.5-flash-lite"),
+  IA_LIMITE_DIARIO: z.coerce.number().int().min(1).max(30).default(2),
 });
 
 /** Lê e valida a configuração. Em teste, o banco usado é sempre o DB_NOME_TESTE. */
@@ -41,15 +47,18 @@ export function lerConfig(env = process.env) {
       port: c.DB_PORTA,
       user: c.DB_USUARIO,
       password: c.DB_SENHA,
+      ssl: c.DB_SSL === "sim" ? { rejectUnauthorized: true, ...(c.DB_SSL_CA ? { ca: readFileSync(resolve(c.DB_SSL_CA), "utf8") } : {}) } : false,
+      application_name: "memoria-viva",
       database: c.NODE_ENV === "test" ? c.DB_NOME_TESTE : c.DB_NOME,
     },
     bancoTeste: c.DB_NOME_TESTE,
     sessaoDias: c.SESSAO_DIAS,
+    gemini: { chave: c.GEMINI_API_KEY || "", modelo: c.GEMINI_MODELO, limiteDiario: c.IA_LIMITE_DIARIO },
     corsOrigens: c.CORS_ORIGENS.split(",").map((o) => o.trim()).filter(Boolean),
-    arquivosPasta: c.ARQUIVOS_PASTA
-      ? resolve(c.ARQUIVOS_PASTA)
-      : c.NODE_ENV === "test"
-        ? join(tmpdir(), `memoria-viva-teste-arquivos-${process.pid}`)
+    arquivosPasta: c.NODE_ENV === "test"
+      ? join(tmpdir(), `memoria-viva-teste-arquivos-${process.pid}`) // nunca usa a pasta real
+      : c.ARQUIVOS_PASTA
+        ? resolve(c.ARQUIVOS_PASTA)
         : fileURLToPath(new URL("../armazenamento/", import.meta.url)),
   };
 }

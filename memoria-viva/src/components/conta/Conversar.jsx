@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import Icone from "./Icone.jsx";
+import ChatGemini from "./ChatGemini.jsx";
 import Divisoria from "./Divisoria.jsx";
 import Avatar from "./Avatar.jsx";
 import { BotaoOuvir, ComVoz } from "./voz.jsx";
@@ -183,7 +184,7 @@ function TelaCheia({ mem, aberta, onFechar }) {
  * Conversar com a IA: a foto em destaque, a conversa ao lado (embaixo, no celular).
  * Uma conversa por memória (e uma geral), guardadas neste navegador com o rascunho.
  */
-export default function Conversar({ memorias, guardadas, carregou, perfil, onAbrirAjuda }) {
+export default function Conversar({ memorias, guardadas, carregou, perfil, onAbrirAjuda, apiAtiva = false }) {
   const ir = useContext(Navegar);
   const params = new URLSearchParams(window.location.search);
   const sobreId = params.get("sobre");
@@ -197,6 +198,11 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
 
   const [conversa, setConversa] = useState(null);
   const [pensando, setPensando] = useState(false);
+  const [modoGemini, setModoGemini] = useState(false);
+  const [geminiPensando, setGeminiPensando] = useState(false);
+  const [geminiSessao, setGeminiSessao] = useState(0);
+  const [autorizoGemini, setAutorizoGemini] = useState(false);
+  const online = apiAtiva && modoGemini;
   const [confirmarNova, setConfirmarNova] = useState(false);
   const [semGuardar, setSemGuardar] = useState(false);
   const [janela, setJanela] = useState(null); // "trocar" | "buscar" | "continuar" | "mais"
@@ -316,7 +322,12 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
     campoRef.current?.focus();
   };
 
-  const novaConversa = () => { setJanela(null); setConfirmarNova(true); campoRef.current?.focus(); };
+  const novaConversa = () => { setJanela(null); setConfirmarNova(true); if (!online) campoRef.current?.focus(); };
+  const trocarModo = (modo) => {
+    if (pensando || geminiPensando) return;
+    setConfirmarNova(false);
+    setModoGemini(modo);
+  };
   // celular: tela 1 = a foto, tela 2 = a conversa (no computador ficam lado a lado e isto não muda nada)
   const suave = () => (menosMovimento() ? "auto" : "smooth");
   const irConversa = () => chatRef.current?.scrollIntoView({ behavior: suave(), block: "start" });
@@ -385,11 +396,19 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
         </button>
         <header className="cz-cab">
           <MarcaIA />
-          <p className="cz-cab-t"><b>IA do Memória Viva</b><span className="cz-etiqueta">Demonstração</span></p>
+          <p className="cz-cab-t"><b>Agente de memórias</b></p>
           <button type="button" className="cz-btn" onClick={novaConversa} aria-label="Nova conversa"><Icone nome="mais" tam={20} /><span className="cz-longo">Nova conversa</span><span className="cz-curto" aria-hidden="true">Nova</span></button>
           <button type="button" className="cz-btn cz-btn-ico" onClick={() => setJanela("mais")} aria-label="Mais opções" aria-haspopup="dialog"><Icone nome="opcoes" tam={20} /></button>
         </header>
 
+        <div className="cz-gemini-modos" role="group" aria-label="Modo de conversa">
+          <button type="button" aria-pressed={!online} disabled={pensando || geminiPensando} onClick={() => trocarModo(false)}>Demonstração</button>
+          <button type="button" aria-pressed={online} disabled={!apiAtiva || pensando || geminiPensando} onClick={() => trocarModo(true)}>IA online (Gemini)</button>
+          {!apiAtiva && <span>Entre em uma conta real para utilizar a IA online.</span>}
+        </div>
+        {online ? <ChatGemini key={`${chave}:${geminiSessao}`} confirmarNova={confirmarNova} autorizo={autorizoGemini} setAutorizo={setAutorizoGemini}
+          onPensando={setGeminiPensando} onConfirmarNova={() => { setConfirmarNova(false); setGeminiSessao(n => n + 1); }}
+          onCancelarNova={() => setConfirmarNova(false)} /> : <>
         <div className="cz-rolo" ref={roloRef}>
           {sobreId && !mem && <p className="cz-aviso" role="status">Essa memória não está neste aparelho. Você pode perguntar sobre todo o acervo.</p>}
           <ol className="cz-lista" role="log" aria-live="polite" aria-relevant="additions">
@@ -433,6 +452,7 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
           <p id="cz-dica" className="sr">Enter envia. Para pular linha, use Shift + Enter.</p>
           {semGuardar && <p className="cv-erro" role="alert">Este navegador não está deixando guardar a conversa. Ela pode sumir ao recarregar.</p>}
         </form>
+        </>}
       </section>
 
       <TelaCheia mem={mem} aberta={ampliada} onFechar={() => setAmpliada(false)} />

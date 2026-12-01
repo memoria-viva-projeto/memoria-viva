@@ -31,6 +31,21 @@ export function rotasConvites(pool, { limiteTentativas = 10 } = {}) {
       next(new ErroApi(429, "MUITAS_TENTATIVAS", "Muitas tentativas seguidas. Espere 15 minutos e tente de novo.")),
   });
 
+  // O próprio acervo é resolvido no servidor, com a sessão autenticada.
+  r.get("/convites/meu", exigirLogin, async (req, res) => {
+    const idUsuario = req.sessao.idUsuario;
+    res.json(await servico.ver(pool, { idUsuario, idFamilia: await servico.acervoProprio(pool, idUsuario) }));
+  });
+  r.post("/convites/meu", exigirLogin, async (req, res) => {
+    const idUsuario = req.sessao.idUsuario;
+    res.json(await servico.gerar(pool, { idUsuario, idFamilia: await servico.acervoProprio(pool, idUsuario) }));
+  });
+  r.delete("/convites/meu", exigirLogin, async (req, res) => {
+    const idUsuario = req.sessao.idUsuario;
+    await servico.desligar(pool, { idUsuario, idFamilia: await servico.acervoProprio(pool, idUsuario) });
+    res.status(204).end();
+  });
+
   r.get("/familias/:idFamilia/convite", exigirLogin, async (req, res) => {
     res.json(await servico.ver(pool, { idUsuario: req.sessao.idUsuario, idFamilia: idDa(req.params.idFamilia) }));
   });

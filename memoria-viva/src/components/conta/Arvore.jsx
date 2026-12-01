@@ -64,7 +64,7 @@ function montar(f, mostrar) {
  * As linhas são calculadas pela posição de cada pessoa dentro do desenho (offsetLeft/offsetTop), que não muda com o zoom:
  * o desenho inteiro (pessoas + linhas) é que é movido e ampliado junto, por transform.
  */
-export default function Arvore({ f, mini, selecionada, onSelecionar, mostrar, topo }) {
+export default function Arvore({ f, mini, selecionada, onSelecionar, mostrar, topo, somenteLer = false }) {
   const linhas = montar(f, mostrar);
   const janela = useRef(null);
   const area = useRef(null);
@@ -342,7 +342,7 @@ export default function Arvore({ f, mini, selecionada, onSelecionar, mostrar, to
                     <>
                       <span className="av-foto">
                         {n.id === EU && <span className="tape t-gema" aria-hidden="true" />}
-                        <Avatar id={n.id} tam={tam} forma="quadrada" />
+                        <Avatar id={n.id} tam={tam} forma="quadrada" dadosPessoa={somenteLer ? (n.id === EU ? f.eu : p) : undefined} />
                         <span className="av-nome">{nomeDe(f, n.id)}</span>
                       </span>
                       <span className="av-par">{parentesco(f, n.id)}{p?.faleceu ? " · em memória" : ""}</span>
@@ -350,7 +350,7 @@ export default function Arvore({ f, mini, selecionada, onSelecionar, mostrar, to
                   );
                   return (
                     <li key={n.id} ref={guardar(n.id)}>
-                      {mini || !onSelecionar
+                      {somenteLer ? <button type="button" className={`av-no${n.id === EU ? " av-eu" : ""}${selecionada === n.id ? " on" : ""}`} aria-pressed={selecionada===n.id} onClick={()=>onSelecionar?.(selecionada===n.id?null:n.id)}>{conteudo}</button> : mini || !onSelecionar
                         ? <Link className={`av-no${n.id === EU ? " av-eu" : ""}`} para={n.id === EU ? ROTAS.perfil : `${ROTAS.familia}/${n.id}`}>{conteudo}</Link>
                         : <button type="button" className={`av-no${n.id === EU ? " av-eu" : ""}${selecionada === n.id ? " on" : ""}`} aria-pressed={selecionada === n.id}
                             onClick={() => onSelecionar(selecionada === n.id ? null : n.id)}>{conteudo}</button>}
