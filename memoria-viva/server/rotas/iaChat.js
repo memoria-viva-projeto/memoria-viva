@@ -4,7 +4,7 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { exigirLogin } from "../middleware/sessao.js";
 import { ErroApi } from "../erros.js";
-import { conversarGemini, instrucoesDemonstracao, MODELOS_GEMINI_TESTE } from "../integracoes/gemini.js";
+import { conversarGemini, instrucoesConta, instrucoesDemonstracao, MODELOS_GEMINI_TESTE } from "../integracoes/gemini.js";
 import { reservarNoAcervo, devolverNoAcervo } from "../servicos/limiteIa.js";
 
 const Mensagem = z.object({
@@ -16,6 +16,7 @@ const Pedido = z.object({
     .refine(ms => ms[0].papel === "usuario" && ms.at(-1).papel === "usuario", "A conversa deve começar e terminar com mensagens do usuário.")
     .refine(ms => ms.reduce((n, m) => n + m.texto.length, 0) <= 6000, "O histórico é grande demais."),
   idAcervo: z.number().int().positive().max(2147483647).optional(),
+  contexto: z.string().trim().max(10000).optional(),
   autorizoEnvio: z.literal(true, { error: "Autorize o envio das mensagens ao Gemini." }),
 }).strict();
 
@@ -79,7 +80,7 @@ export function rotasIaChat(pool, config, { fetchImpl = fetch } = {}) {
     const idUsuario = req.sessao.idUsuario;
     const reserva = await reservarNoAcervo(pool, idUsuario, config.gemini.limiteDiario, p.data.idAcervo);
     try {
-      const resposta = await conversarGemini(config, p.data.mensagens, fetchImpl);
+      const resposta = await conversarGemini(config, p.data.mensagens, fetchImpl, { instrucoes: instrucoesConta(p.data.contexto) });
       res.set("Cache-Control", "no-store").json({ resposta, provedor: "gemini", geradoPorIA: true });
     } catch (erro) {
       await devolverNoAcervo(pool, idUsuario, reserva);

@@ -26,26 +26,24 @@ export function ResumoAcervo({ a }) {
     {!a.podePublicar && a.papel!=="dona" && <span className="ed-dica">Novas publicações podem estar bloqueadas pelos limites deste plano.</span>}
   </div>;
 }
-export default function Acervos({ ir, real }) {
+export default function Acervos({ ir }) {
   const {dados,erro}=useAcervos();
   return <div className="c-wrap fm">
     <h1 className="fm-titulo" tabIndex={-1}>Meus acervos</h1>
     <p>Seu espaço pessoal e cada família têm memórias, permissões e limites próprios.</p>
-    {!real ? <section className="fm-previa"><h2 className="c-h2">Acervo de demonstração</h2><p>Explore a família fictícia. Crie uma conta para entrar em outras famílias.</p><Link className="btn btn-p" para={ROTAS.familia}>Abrir família de exemplo</Link></section> : <>
-      {erro && <p role="alert" className="ed-erro">{erro}</p>}
-      {!dados && !erro && <p role="status">Carregando acervos…</p>}
-      {dados && <>
-        <section className="fm-previa ac-card"><span className="mao">só seu</span><h2 className="c-h2">Acervo pessoal</h2><p>Seu plano: <b>{dados.plano.nome}</b>. Suas memórias privadas permanecem aqui.</p><div className="ac-acoes"><Link className="btn btn-p" para={ROTAS.historia+"?aba=biblioteca"}>Minha biblioteca</Link><Link className="btn btn-s" para={ROTAS.planos}>Meu plano</Link></div></section>
-        {dados.acervos.map(a=><section className="fm-previa ac-card" key={a.id}>
-          <span className="mao">{a.papel==="dona"?"você administra":"você participa"}</span>
-          <h2 className="c-h2">{a.nome}</h2><ResumoAcervo a={a}/>
-          <div className="ac-acoes">
-            <Link className="btn btn-p" para={a.papel==="dona"?ROTAS.familia:`${ROTAS.familias}/${a.id}`}>Abrir família</Link>
-            {(a.papel!=="dona"||dados.plano.feedFamilia)&&<Link className="btn btn-s" para={ROTAS.historia+`?aba=feed&acervo=${a.id}`}>Ver feed</Link>}
-          </div>
-        </section>)}
-      </>}
-      <EntrarEmFamilia onEntrou={f=>ir(`${ROTAS.familias}/${f.id}`)}/>
+    {erro && <p role="alert" className="ed-erro">{erro}</p>}
+    {!dados && !erro && <p role="status">Carregando acervos…</p>}
+    {dados && <>
+      <section className="fm-previa ac-card"><span className="mao">só seu</span><h2 className="c-h2">Acervo pessoal</h2><p>Seu plano: <b>{dados.plano.nome}</b>. Suas memórias privadas permanecem aqui.</p><div className="ac-acoes"><Link className="btn btn-p" para={ROTAS.historia+"?aba=biblioteca"}>Minha biblioteca</Link><Link className="btn btn-s" para={ROTAS.planos}>Meu plano</Link></div></section>
+      {dados.acervos.map(a=><section className="fm-previa ac-card" key={a.id}>
+        <span className="mao">{a.papel==="dona"?"você administra":"você participa"}</span>
+        <h2 className="c-h2">{a.nome}</h2><ResumoAcervo a={a}/>
+        <div className="ac-acoes">
+          <Link className="btn btn-p" para={a.papel==="dona"?ROTAS.familia:`${ROTAS.familias}/${a.id}`}>Abrir família</Link>
+          {(a.papel!=="dona"||dados.plano.feedFamilia)&&<Link className="btn btn-s" para={ROTAS.historia+`?aba=feed&acervo=${a.id}`}>Ver feed</Link>}
+        </div>
+      </section>)}
     </>}
+    <EntrarEmFamilia onEntrou={f=>ir(`${ROTAS.familias}/${f.id}`)}/>
   </div>;
 }

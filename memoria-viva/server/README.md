@@ -201,7 +201,7 @@ A descrição de cada endereço, as regras de acesso e as decisões do grupo est
 - **Limite de tentativas:** 10 a cada 15 minutos por IP em login, cadastro, convites e exclusão de conta.
 - **SQL** sempre com parâmetros, nunca montado com texto do usuário.
 - **Logs** com uma linha por requisição (método, caminho, status e tempo), sem senhas, cookies, e-mails ou conteúdo das memórias.
-- **Chat com IA:** a chave do Gemini fica só no servidor; nenhuma foto ou memória é enviada automaticamente, só as mensagens do chat, com consentimento. Há limite diário por conta (`IA_LIMITE_DIARIO`) e cota mensal por acervo, conforme o plano, e o conteúdo das conversas não é gravado.
+- **Chat com IA:** a chave do Gemini fica só no servidor; com consentimento, são enviados os textos da conversa e o contexto textual relevante do perfil, da família e das memórias. Fotos nunca são enviadas. Há limite diário por conta (`IA_LIMITE_DIARIO`) e cota mensal por acervo, conforme o plano, e o conteúdo das conversas não é gravado.
 - **LGPD:** a pessoa pode pedir a exclusão da conta e tem 30 dias para desistir; depois disso, a conta, as famílias dela e as fotos são apagadas.
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>

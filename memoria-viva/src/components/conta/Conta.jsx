@@ -6,7 +6,7 @@ import "../../memorias.css";
 import "../../planos.css";
 import FaixaAzulejos from "../FaixaAzulejos.jsx";
 import { PARES_URUCUM_ANIL } from "../../azulejaria.js";
-import { CONTA, usarContaReal } from "../../dados/conta.js";
+import { CONTA, sessao, usarContaReal } from "../../dados/conta.js";
 import { api } from "../../api.js";
 import Navegacao from "./Navegacao.jsx";
 import Inicio from "./Inicio.jsx";
@@ -369,16 +369,17 @@ function ContaAberta({ real, ajustesConta }) {
   };
 
   const [secao, sub, acao, quarto] = partes(rota);
+  const secaoFamilia = secao === "familia" || (!real && rota === ROTAS.acervos);
   const minhasGuardadas = guardadas.filter(m=>m.minhaPublicacao!==false);
   let tela;
-  if (rota === ROTAS.acervos) tela = <Acervos ir={ir} real={real} />;
+  if (rota === ROTAS.acervos && real) tela = <Acervos ir={ir} />;
   else if (rota === ROTAS.guardar) tela = <GuardarInicio bancoOk={bancoOk} />;
   else if (secao === "guardar" && TIPOS[sub]) {
     tela = <Editor tipo={sub} editarId={new URLSearchParams(window.location.search).get("editar")} guardadas={guardadas} carregou={carregou} onGuardada={guardada} onAviso={avisar} />;
   } else if (secao === "familias" && sub) {
     // família de outra pessoa, em que a conta entrou pelo código: só para ver
     tela = <FamiliaMembro ir={ir} onAviso={avisar} idFamilia={sub} idMemoria={acao === "memoria" ? quarto : null} />;
-  } else if (secao === "familia" && !familia) {
+  } else if (secaoFamilia && !familia) {
     tela = (
       <div className="c-wrap fm">
         <h1 className="fm-titulo" tabIndex={-1}>Família</h1>
@@ -392,18 +393,18 @@ function ContaAberta({ real, ajustesConta }) {
       </div>
     );
   }
-  else if (secao === "familia" && !sub) tela = <FamiliaInicio f={familia}><ConvitesDaFamilia ir={ir} demonstracao={!real} /></FamiliaInicio>;
-  else if (secao === "familia" && sub === "arvore") tela = <ArvorePagina f={familia} />;
-  else if (secao === "familia" && sub === "rostos") tela = <Rostos f={familia} guardadas={guardadas} memorias={memorias} onMudar={mudarFamilia} />;
-  else if (secao === "familia" && (sub === "novo" || acao === "editar")) {
+  else if (secaoFamilia && !sub) tela = <FamiliaInicio f={familia}><ConvitesDaFamilia ir={ir} demonstracao={!real} /></FamiliaInicio>;
+  else if (secaoFamilia && sub === "arvore") tela = <ArvorePagina f={familia} />;
+  else if (secaoFamilia && sub === "rostos") tela = <Rostos f={familia} guardadas={guardadas} memorias={memorias} onMudar={mudarFamilia} />;
+  else if (secaoFamilia && (sub === "novo" || acao === "editar")) {
     tela = <CadastroFamiliar f={familia} id={sub === "novo" ? null : idAtual(sub)} onSair={() => window.history.back()}
       onSalvar={(f, msg, id) => { mudarFamilia(f, real ? msg : null); ir(`${ROTAS.familia}/${id}`); if (!real) avisar(msg); }} />;
-  } else if (secao === "familia") tela = <Familiar f={familia} id={idAtual(sub)} guardadas={guardadas} memorias={memorias} onMudar={mudarFamilia} ir={ir} />;
+  } else if (secaoFamilia) tela = <Familiar f={familia} id={idAtual(sub)} guardadas={guardadas} memorias={memorias} onMudar={mudarFamilia} ir={ir} />;
   else if (secao === "memoria" && sub) {
     const TelaMemoria = real && sub.startsWith("srv-") ? MemoriaServidor : Memoria;
     tela = <TelaMemoria id={sub} guardadas={guardadas} carregou={carregou} falhaServidor={falhaServidor} onApagada={apagada}
     comentarios={comentarios} onComentar={comentar} onReagir={reagir} onApagarComentario={apagarComentarioGuardado} />; }
-  else if (rota === ROTAS.conversar) tela = <Conversar memorias={memorias} guardadas={minhasGuardadas} carregou={carregou} perfil={perfil} apiAtiva={real} onAbrirAjuda={() => setAjudaAberta(true)} />;
+  else if (rota === ROTAS.conversar) tela = <Conversar memorias={memorias} guardadas={minhasGuardadas} carregou={carregou} perfil={perfil} familias={sessao.familias} familia={familia} apiAtiva={real} onAbrirAjuda={() => setAjudaAberta(true)} />;
   else if (rota === ROTAS.arvore) tela = <MinhaArvore memorias={memorias} guardadas={minhasGuardadas} carregou={carregou} />;
   else if (rota === ROTAS.planos) tela = <Planos real={real} perfil={perfil} onAviso={avisar} />;
   else if (rota === ROTAS.perfil) tela = <Perfil perfil={perfil} familia={familia} memorias={memorias} real={real} onAviso={avisar} onAbrirAjustes={() => setAjustesAberto(true)} onSair={sair} />;

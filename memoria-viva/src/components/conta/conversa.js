@@ -3,8 +3,9 @@
 // Para a IA de verdade, troque o miolo de `responder` por uma chamada ao servidor,
 // mantendo a mesma entrada e a mesma saída: { texto, fontes, estado }.
 
-import { CONTA, pessoa } from "../../dados/conta.js";
-import { capaDe, textoQuando, tituloDe } from "./guardados.js";
+import { CONTA, GOSTOS, idade, pessoa } from "../../dados/conta.js";
+import { capaDe, textoData, textoQuando, tituloDe } from "./guardados.js";
+import { parentesco } from "./familia.js";
 import { pessoasDe } from "./pessoas.jsx";
 import { ROTAS } from "./rotas.jsx";
 
@@ -30,6 +31,72 @@ export function montarAcervo(memorias, guardadas) {
     arq: capaDe(m), para: `${ROTAS.memoria}/${m.id}`,
   }));
   return [...minhas, ...demo];
+}
+
+/** Perfil, família e contagens para o chat; não inclui arquivos de foto. */
+export function contextoBasicoParaIA(perfil, familias, arvore, itens, agora = new Date(), detalhesDaFamilia = true) {
+  const dados = typeof perfil === "string" ? { nome: perfil } : (perfil || {});
+  const nome = String(dados.nome || CONTA.pessoa.nome || "").trim().slice(0, 80) || "pessoa usuária";
+  const chamadas = (familias || []).map((f) => f.nome).filter(Boolean).slice(0, 8);
+  const familia = chamadas.length ? chamadas.join(", ").slice(0, 300) : `Família de ${nome}`;
+  const hora = agora.getHours();
+  const periodo = hora < 12 ? "manhã" : hora < 18 ? "tarde" : "noite";
+  const aguardando = itens.filter((m) => m.status === "aguardando").length;
+  const linhas = [`Nome de preferência: ${nome}.`, `Família/acervo: ${familia}.`];
+  if (dados.nascimento) {
+    const completa = /^\d{4}-\d{2}-\d{2}$/.test(dados.nascimento);
+    const anos = completa ? idade(dados.nascimento, agora) : null;
+    linhas.push(`Data de nascimento no perfil: ${dados.nascimento}${anos !== null ? `; idade calculada: ${anos} anos em ${agora.toLocaleDateString("pt-BR")}` : "; data incompleta, idade não calculada"}.`);
+  }
+  if (dados.cidadeNatal) linhas.push(`Cidade natal: ${dados.cidadeNatal}.`);
+  if (dados.cidadeAtual) linhas.push(`Cidade atual: ${dados.cidadeAtual}.`);
+  if (dados.profissao) linhas.push(`Profissão: ${dados.profissao}.`);
+  if (dados.bio) linhas.push(`Sobre a pessoa, conforme o perfil: ${dados.bio.slice(0, 1200)}.`);
+  const gostos = GOSTOS.filter((g) => dados.interesses?.includes(g.id)).map((g) => g.nome);
+  const interesses = [...gostos, ...(dados.outrosGostos || [])].filter(Boolean);
+  if (interesses.length) linhas.push(`Interesses informados: ${interesses.join(", ").slice(0, 500)}.`);
+  const favoritos = Object.entries(dados.favoritos || {}).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
+  if (favoritos.length) linhas.push(`Preferências informadas: ${favoritos.join("; ").slice(0, 500)}.`);
+  if (arvore?.pessoas?.length) {
+    const nomes = arvore.pessoas.filter((p) => !p.removida).slice(0, 40).map((p) => {
+      const nomePessoa = p.nome || p.nomeCompleto || "nome não informado";
+      const relacao = parentesco(arvore, p.id);
+      const nascimento = detalhesDaFamilia ? textoData(p.nascimento) : "";
+      const bio = detalhesDaFamilia && p.bio ? `; história: ${p.bio.slice(0, 240)}` : "";
+      return `${nomePessoa} (${relacao}${nascimento ? `; nasceu: ${nascimento}` : ""}${bio})`;
+    });
+    if (nomes.length) linhas.push(`Pessoas cadastradas na família: ${nomes.join("; ").slice(0, 3000)}.`);
+  }
+  linhas.push(`Memórias no acervo pessoal carregado: ${itens.length} (${aguardando} aguardando confirmação).`);
+  linhas.push(`Período local: ${periodo}.`);
+  return linhas.join("\n");
+}
+
+/** Texto e datas das memórias, priorizando as que parecem responder à pergunta atual. */
+export function contextoContaParaIA(perfil, familias, arvore, itens, pergunta, sobreId = null, limite = 10000) {
+  const blocos = ["DADOS DO PERFIL E DA FAMÍLIA:", contextoBasicoParaIA(perfil, familias, arvore, itens), "MEMÓRIAS TEXTUAIS DO ACERVO:"];
+  const q = String(pergunta || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((p) => p.length > 2);
+  const nomeRef = (id) => {
+    if (id === CONTA.pessoa.id) return perfil?.nome || CONTA.pessoa.nome;
+    return arvore?.pessoas?.find((p) => p.id === id)?.nome || pessoa(id).nome;
+  };
+  const registros = itens.map((m, ordem) => {
+    const texto = [m.titulo, m.quando, m.lugar, m.historia, ...(m.pessoas || []).map(nomeRef)].filter(Boolean).join(" ");
+    const chave = texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const pontos = q.reduce((n, palavra) => n + (chave.includes(palavra) ? 1 : 0), 0);
+    let relato = String(m.historia || "sem relato escrito");
+    const posicao = q.map((palavra) => relato.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().indexOf(palavra)).find((i) => i >= 420);
+    if (posicao >= 420) relato = `…${relato.slice(Math.max(0, posicao - 180), posicao + 420)}…`;
+    else relato = relato.slice(0, 600);
+    const linha = `- ${m.titulo || "Memória sem título"}; data: ${m.quando || "não informada"}; lugar: ${m.lugar || "não informado"}; pessoas: ${(m.pessoas || []).map(nomeRef).join(", ") || "não informadas"}; situação: ${m.status === "aguardando" ? "aguardando confirmação" : "confirmada"}; relato: ${relato}`;
+    return { linha, pontos: pontos + (m.id === sobreId ? 1000 : 0), ordem };
+  }).sort((a, b) => b.pontos - a.pontos || a.ordem - b.ordem);
+  let contexto = blocos.join("\n");
+  for (const r of registros) {
+    if (contexto.length + r.linha.length + 1 > limite) continue;
+    contexto += `\n${r.linha}`;
+  }
+  return contexto;
 }
 
 // ---- texto ----
@@ -226,7 +293,7 @@ export async function responder({ conversa, sobre, itens }) {
  * O que a IA online pode saber na demonstração: um resumo do acervo (quantidades e o que espera confirmação),
  * a memória da conversa (se houver) e as outras memórias. Só dados do acervo fictício da Maria; nada de fotos.
  */
-export function contextoParaIA(sobre, itens, limite = 5800) {
+export function contextoParaIA(sobre, itens, limite = 2500, perfil = CONTA.pessoa, arvore = null) {
   const quem = (m) => (m.enviadaPor ? `enviada por ${pessoa(m.enviadaPor).nome}` : "guardada pela própria pessoa");
   const linha = (m, tamHistoria) => [
     `"${m.titulo}" (${m.tipo === "album" ? "álbum" : "foto"})`,
@@ -240,6 +307,7 @@ export function contextoParaIA(sobre, itens, limite = 5800) {
   const albuns = itens.filter((m) => m.tipo === "album").length;
   const esperando = itens.filter((m) => m.status === "aguardando");
   const partes = [
+    `DADOS DO PERFIL E DA FAMÍLIA: ${contextoBasicoParaIA(perfil, [], arvore, itens, new Date(), false)}`,
     `RESUMO DO ACERVO: ${itens.length} memórias guardadas (${fotos} ${fotos === 1 ? "foto" : "fotos"} e ${albuns} ${albuns === 1 ? "álbum" : "álbuns"}). ` +
       (esperando.length
         ? `Esperando a confirmação da pessoa: ${esperando.map((m) => `"${m.titulo}" (${quem(m)})`).join(", ")}.`

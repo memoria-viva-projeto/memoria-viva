@@ -11,7 +11,7 @@ import { Link, Navegar, ROTAS, conversarSobre } from "./rotas.jsx";
 import { CONTA, pessoa } from "../../dados/conta.js";
 import { menosMovimento } from "./efeitos.js";
 import { novoId } from "./guardados.js";
-import { SOBRE, abertura, atalhosPara, contextoParaIA, lerConversa, listarConversas, montarAcervo, responder, salvarConversa, situacao } from "./conversa.js";
+import { SOBRE, abertura, atalhosPara, contextoContaParaIA, contextoParaIA, lerConversa, listarConversas, montarAcervo, responder, salvarConversa, situacao } from "./conversa.js";
 
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const msgIA = (r) => ({ id: novoId("msg"), de: "ia", em: Date.now(), texto: r.texto, fontes: r.fontes || [], pessoas: r.pessoas || [], ...(r.origem ? { origem: r.origem } : {}) });
@@ -191,7 +191,7 @@ function TelaCheia({ mem, aberta, onFechar }) {
  * Conversar com a IA: a foto em destaque, a conversa ao lado (embaixo, no celular).
  * Uma conversa por memória (e uma geral), guardadas neste navegador com o rascunho.
  */
-export default function Conversar({ memorias, guardadas, carregou, perfil, onAbrirAjuda, apiAtiva = false }) {
+export default function Conversar({ memorias, guardadas, carregou, perfil, familias = [], familia, onAbrirAjuda, apiAtiva = false }) {
   const ir = useContext(Navegar);
   const params = new URLSearchParams(window.location.search);
   const sobreId = params.get("sobre");
@@ -205,9 +205,9 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
 
   const [conversa, setConversa] = useState(null);
   const [pensando, setPensando] = useState(false);
-  // conta real: o Gemini só responde com a autorização da pessoa (são textos dela). Demonstração: dados fictícios.
+  // O Gemini só responde após autorização explícita, tanto na conta real quanto na demonstração.
   const [autorizoGemini, setAutorizoGemini] = useState(false);
-  const usaGemini = !apiAtiva || autorizoGemini;
+  const usaGemini = autorizoGemini;
   const [confirmarNova, setConfirmarNova] = useState(false);
   const [semGuardar, setSemGuardar] = useState(false);
   const [janela, setJanela] = useState(null); // "trocar" | "buscar" | "continuar" | "mais"
@@ -234,8 +234,8 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
         const mensagens = historicoParaGemini(c.mensagens);
         if (mensagens.length) {
           const [caminho, corpo] = apiAtiva
-            ? ["/ia/chat", { mensagens, autorizoEnvio: true }] // conta real: só os textos da conversa, nunca o acervo
-            : ["/ia/demo/chat", { mensagens, contexto: contextoParaIA(mem, itens), autorizoEnvio: true }];
+            ? ["/ia/chat", { mensagens, contexto: contextoContaParaIA(perfil, familias, familia, itens, mensagens.at(-1)?.texto, mem?.id), autorizoEnvio: true }]
+            : ["/ia/demo/chat", { mensagens, contexto: contextoParaIA(mem, itens, 2500, perfil, familia), autorizoEnvio: true }];
           const dados = await api(caminho, { corpo, prazo: 20000 });
           if (dados?.resposta) return { texto: dados.resposta, fontes: !apiAtiva && mem ? [mem.id] : [], origem: "gemini" };
         }
@@ -463,14 +463,12 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
           </div>
           <p id="cz-dica" className="sr">Enter envia. Para pular linha, use Shift + Enter.</p>
           {semGuardar && <p className="cv-erro" role="alert">Este navegador não está deixando guardar a conversa. Ela pode sumir ao recarregar.</p>}
-          {apiAtiva ? (
-            <label className="cz-gemini-consentimento cz-ia-aviso">
-              <input type="checkbox" checked={autorizoGemini} onChange={(e) => setAutorizoGemini(e.target.checked)} />
-              <span>Responder com o Gemini, a IA do Google: autorizo enviar os textos desta conversa (não as fotos nem as memórias). Use só dados fictícios. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Termos</a></span>
-            </label>
-          ) : (
-            <p className="cz-gemini-nota cz-ia-aviso">As respostas podem ser criadas pelo Gemini, a IA do Google, com as memórias fictícias da Maria. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Termos</a></p>
-          )}
+          <label className="cz-gemini-consentimento cz-ia-aviso">
+            <input type="checkbox" checked={autorizoGemini} onChange={(e) => setAutorizoGemini(e.target.checked)} />
+            <span>{apiAtiva
+              ? "Responder com o Gemini: autorizo enviar esta conversa e informações textuais do meu perfil, família e memórias (incluindo idade, datas e relatos) para gerar respostas. Fotos não são enviadas."
+              : "Responder com o Gemini: autorizo enviar esta conversa e informações fictícias do perfil, da família e das memórias da Maria (incluindo idades, datas e relatos). Fotos não são enviadas."} <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Termos</a></span>
+          </label>
         </form>
       </section>
 
