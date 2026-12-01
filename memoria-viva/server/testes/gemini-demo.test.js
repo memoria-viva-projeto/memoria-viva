@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { lerConfig } from "../config.js";
 import { tratarErros } from "../erros.js";
 import { rotasIaChat } from "../rotas/iaChat.js";
-import { historicoDemoParaGemini } from "../../src/components/conta/geminiChat.js";
+import { historicoParaGemini } from "../../src/components/conta/geminiChat.js";
 
 const env = { NODE_ENV: "test", DB_USUARIO: "teste", GEMINI_API_KEY: "chave-ficticia" };
 const pedido = (extra = {}) => ({ mensagens: [{ papel: "usuario", texto: "Quem estava na festa?" }], autorizoEnvio: true, ...extra });
@@ -88,12 +88,12 @@ describe("Gemini na demonstração (sem login)", () => {
       { de: "ia", texto: "A Tia Cida." },
       { de: "voce", texto: "E o Zé?" },
     ];
-    expect(historicoDemoParaGemini(tela)).toEqual([
+    expect(historicoParaGemini(tela)).toEqual([
       { papel: "usuario", texto: "Quem estava lá?" },
       { papel: "assistente", texto: "A Tia Cida." },
       { papel: "usuario", texto: "E o Zé?" },
     ]);
-    expect(historicoDemoParaGemini([{ de: "ia", texto: "Olá" }])).toEqual([]); // nada da pessoa: não chama
+    expect(historicoParaGemini([{ de: "ia", texto: "Olá" }])).toEqual([]); // nada da pessoa: não chama
   });
 
   it("o chat das contas reais continua exigindo login", async () => {

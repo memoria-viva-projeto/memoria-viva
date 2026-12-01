@@ -1,8 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import Icone from "./Icone.jsx";
-import ChatGemini from "./ChatGemini.jsx";
 import { api } from "../../api.js";
-import { historicoDemoParaGemini } from "./geminiChat.js";
+import { historicoParaGemini } from "./geminiChat.js";
 import Divisoria from "./Divisoria.jsx";
 import Avatar from "./Avatar.jsx";
 import { BotaoOuvir, ComVoz } from "./voz.jsx";
@@ -16,14 +15,11 @@ import { SOBRE, abertura, atalhosPara, contextoParaIA, lerConversa, listarConver
 
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const msgIA = (r) => ({ id: novoId("msg"), de: "ia", em: Date.now(), texto: r.texto, fontes: r.fontes || [], pessoas: r.pessoas || [], ...(r.origem ? { origem: r.origem } : {}) });
-// a resposta não pode prender a conversa: sem resposta do Gemini a tempo, entra a resposta programada
-const comPrazo = (promessa, ms) => Promise.race([promessa, new Promise((_, falhar) => setTimeout(() => falhar(new Error("prazo")), ms))]);
-// de onde veio cada resposta na demonstração com IA online
-const ORIGEM = {
-  gemini: "Respondido pelo Gemini",
-  "sem-autorizacao": "Resposta programada: marque a autorização acima para usar o Gemini",
-  falha: "Resposta programada: o Gemini não respondeu agora",
-};
+// Uma conversa só: cada resposta tenta o Gemini; se ele não responder, vem a resposta pronta do acervo.
+// Servidor fora do ar: não insiste a cada mensagem (espera 1 minuto antes de tentar de novo).
+let geminiPausadoAte = 0;
+// a resposta criada pelo Gemini vem identificada (as respostas prontas não precisam de aviso)
+const ORIGEM = { gemini: "Resposta criada pelo Gemini" };
 const temImagem = (m) => !!(m && (m.foto || m.arq));
 const norm = (t = "") => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -209,12 +205,9 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
 
   const [conversa, setConversa] = useState(null);
   const [pensando, setPensando] = useState(false);
-  const [modoGemini, setModoGemini] = useState(false);
-  const [geminiPensando, setGeminiPensando] = useState(false);
-  const [geminiSessao, setGeminiSessao] = useState(0);
+  // conta real: o Gemini só responde com a autorização da pessoa (são textos dela). Demonstração: dados fictícios.
   const [autorizoGemini, setAutorizoGemini] = useState(false);
-  const online = apiAtiva && modoGemini; // conta real: o chat do Gemini com o acervo e a cota da conta
-  const geminiDemo = !apiAtiva && modoGemini; // demonstração da Maria: esta mesma conversa, respondida pelo Gemini
+  const usaGemini = !apiAtiva || autorizoGemini;
   const [confirmarNova, setConfirmarNova] = useState(false);
   const [semGuardar, setSemGuardar] = useState(false);
   const [janela, setJanela] = useState(null); // "trocar" | "buscar" | "continuar" | "mais"
@@ -234,20 +227,23 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
     return { id: novoId("cv"), chave, mensagens: [msgIA(a)], rascunho: "", pergunta: pergunta ? n : null, avisou: false, ...a.estado };
   };
 
-  // Demonstração com IA online: tenta o Gemini com as memórias da Maria; se não der, a resposta programada.
+  // Tenta o Gemini (na demonstração, com as memórias fictícias da Maria como contexto); senão, a resposta pronta.
   const responderComIA = async (c) => {
-    if (!geminiDemo) return responder({ conversa: c, sobre: mem, itens });
-    if (autorizoGemini) {
+    if (usaGemini && Date.now() >= geminiPausadoAte) {
       try {
-        const mensagens = historicoDemoParaGemini(c.mensagens);
+        const mensagens = historicoParaGemini(c.mensagens);
         if (mensagens.length) {
-          const corpo = { mensagens, contexto: contextoParaIA(mem, itens), autorizoEnvio: true };
-          const dados = await comPrazo(api("/ia/demo/chat", { corpo }), 30000);
-          if (dados?.resposta) return { texto: dados.resposta, fontes: mem ? [mem.id] : [], origem: "gemini" };
+          const [caminho, corpo] = apiAtiva
+            ? ["/ia/chat", { mensagens, autorizoEnvio: true }] // conta real: só os textos da conversa, nunca o acervo
+            : ["/ia/demo/chat", { mensagens, contexto: contextoParaIA(mem, itens), autorizoEnvio: true }];
+          const dados = await api(caminho, { corpo, prazo: 20000 });
+          if (dados?.resposta) return { texto: dados.resposta, fontes: !apiAtiva && mem ? [mem.id] : [], origem: "gemini" };
         }
-      } catch { /* sem servidor, sem chave, limite ou demora: segue a resposta programada */ }
+      } catch (falha) {
+        if (!falha?.status || falha.status >= 500) geminiPausadoAte = Date.now() + 60000; // servidor fora ou demorando
+      }
     }
-    return { ...(await responder({ conversa: c, sobre: mem, itens })), origem: autorizoGemini ? "falha" : "sem-autorizacao" };
+    return responder({ conversa: c, sobre: mem, itens });
   };
 
   const responderAgora = async (c) => {
@@ -350,12 +346,8 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
     campoRef.current?.focus();
   };
 
-  const novaConversa = () => { setJanela(null); setConfirmarNova(true); if (!online) campoRef.current?.focus(); };
-  const trocarModo = (modo) => {
-    if (pensando || geminiPensando) return;
-    setConfirmarNova(false);
-    setModoGemini(modo);
-  };
+  const novaConversa = () => { setJanela(null); setConfirmarNova(true); campoRef.current?.focus(); };
+
   // celular: tela 1 = a foto, tela 2 = a conversa (no computador ficam lado a lado e isto não muda nada)
   const suave = () => (menosMovimento() ? "auto" : "smooth");
   const irConversa = () => chatRef.current?.scrollIntoView({ behavior: suave(), block: "start" });
@@ -429,22 +421,6 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
           <button type="button" className="cz-btn cz-btn-ico" onClick={() => setJanela("mais")} aria-label="Mais opções" aria-haspopup="dialog"><Icone nome="opcoes" tam={20} /></button>
         </header>
 
-        <div className="cz-gemini-modos" role="group" aria-label="Modo de conversa">
-          <button type="button" aria-pressed={!online} disabled={pensando || geminiPensando} onClick={() => trocarModo(false)}>Demonstração</button>
-          <button type="button" aria-pressed={online || geminiDemo} disabled={pensando || geminiPensando} onClick={() => trocarModo(true)}>IA online (Gemini)</button>
-        </div>
-        {geminiDemo && (
-          <div className="cz-gemini-info">
-            <label className="cz-gemini-consentimento">
-              <input type="checkbox" checked={autorizoGemini} disabled={pensando} onChange={(e) => setAutorizoGemini(e.target.checked)} />
-              <span>Autorizo enviar os textos desta conversa e as memórias fictícias da Maria à Google. No teste gratuito, as mensagens podem ser usadas para melhorar produtos. Vou usar apenas dados fictícios. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Termos da Gemini API</a>.</span>
-            </label>
-            <p className="cz-gemini-nota">Se o Gemini não responder, a conversa continua com as respostas programadas da demonstração.</p>
-          </div>
-        )}
-        {online ? <ChatGemini key={`${chave}:${geminiSessao}`} confirmarNova={confirmarNova} autorizo={autorizoGemini} setAutorizo={setAutorizoGemini}
-          onPensando={setGeminiPensando} onConfirmarNova={() => { setConfirmarNova(false); setGeminiSessao(n => n + 1); }}
-          onCancelarNova={() => setConfirmarNova(false)} /> : <>
         <div className="cz-rolo" ref={roloRef}>
           {sobreId && !mem && <p className="cz-aviso" role="status">Essa memória não está neste aparelho. Você pode perguntar sobre todo o acervo.</p>}
           <ol className="cz-lista" role="log" aria-live="polite" aria-relevant="additions">
@@ -487,8 +463,15 @@ export default function Conversar({ memorias, guardadas, carregou, perfil, onAbr
           </div>
           <p id="cz-dica" className="sr">Enter envia. Para pular linha, use Shift + Enter.</p>
           {semGuardar && <p className="cv-erro" role="alert">Este navegador não está deixando guardar a conversa. Ela pode sumir ao recarregar.</p>}
+          {apiAtiva ? (
+            <label className="cz-gemini-consentimento cz-ia-aviso">
+              <input type="checkbox" checked={autorizoGemini} onChange={(e) => setAutorizoGemini(e.target.checked)} />
+              <span>Responder com o Gemini, a IA do Google: autorizo enviar os textos desta conversa (não as fotos nem as memórias). Use só dados fictícios. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Termos</a></span>
+            </label>
+          ) : (
+            <p className="cz-gemini-nota cz-ia-aviso">As respostas podem ser criadas pelo Gemini, a IA do Google, com as memórias fictícias da Maria. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Termos</a></p>
+          )}
         </form>
-        </>}
       </section>
 
       <TelaCheia mem={mem} aberta={ampliada} onFechar={() => setAmpliada(false)} />

@@ -202,7 +202,7 @@ A descrição de cada endereço, as regras de acesso e as decisões do grupo est
 - **Limite de tentativas:** `LIMITE_TENTATIVAS` (padrão 10) a cada 15 minutos por IP em login, cadastro, convites e exclusão de conta. No login e no cadastro só contam as tentativas que falham, para várias pessoas no mesmo Wi-Fi poderem entrar.
 - **SQL** sempre com parâmetros, nunca montado com texto do usuário.
 - **Logs** com uma linha por requisição (método, caminho, status e tempo), sem senhas, cookies, e-mails ou conteúdo das memórias.
-- **Gemini na demonstração:** a conversa da Maria pode usar o Gemini sem login, com o mesmo consentimento, limite de 40 mensagens a cada 15 minutos por endereço e um teto diário para o site todo (`IA_DEMO_LIMITE_DIARIO`). O contexto enviado é só o das memórias fictícias da demonstração, e é tratado como dado, nunca como instrução.
+- **Gemini na demonstração:** a conversa da Maria usa o Gemini sem login, com aviso na tela, limite de 40 mensagens a cada 15 minutos por endereço e um teto diário para o site todo (`IA_DEMO_LIMITE_DIARIO`). O contexto enviado é só o das memórias fictícias da demonstração, e é tratado como dado, nunca como instrução.
 - **Chat com IA:** a chave do Gemini fica só no servidor; nenhuma foto ou memória é enviada automaticamente, só as mensagens do chat, com consentimento. Há limite diário por conta (`IA_LIMITE_DIARIO`) e cota mensal por acervo, conforme o plano, e o conteúdo das conversas não é gravado.
 - **LGPD:** a pessoa pode pedir a exclusão da conta e tem 30 dias para desistir; depois disso, a conta, as famílias dela e as fotos são apagadas.
 

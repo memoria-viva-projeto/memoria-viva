@@ -1,8 +1,8 @@
 /**
- * Demonstração: transforma a conversa da tela (mensagens "voce" e "ia") no histórico que o Gemini aceita.
+ * Transforma a conversa da tela (mensagens "voce" e "ia") no histórico que o Gemini aceita.
  * A abertura da IA fica de fora (o pedido começa sempre por uma mensagem da pessoa).
  */
-export function historicoDemoParaGemini(mensagens) {
+export function historicoParaGemini(mensagens) {
   const ms = mensagens.filter((m) => m.texto).map((m) => ({ papel: m.de === "voce" ? "usuario" : "assistente", texto: m.texto }));
   const ultima = ms.pop();
   return ultima?.papel === "usuario" ? montarPedidoGemini(ms, ultima.texto.slice(0, 1500)) : [];
