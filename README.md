@@ -169,8 +169,8 @@ npm run dev                  # em outro terminal: site em http://localhost:5173
 
 Sem login, a página `/conta` mostra uma demonstração com o acervo de exemplo da Maria.
 
-Variáveis de ambiente, banco de dados, API, testes e publicação em produção estão no
-**[README técnico](memoria-viva/README.md)**.
+Variáveis de ambiente, instalação completa e publicação em produção estão no
+**[guia de instalação e produção](memoria-viva/README.md)**.
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
@@ -196,7 +196,7 @@ memoria-viva/
   package.json    dependências e scripts das três partes
 ```
 
-Variáveis de ambiente, produção e pendências conhecidas estão no [README técnico](memoria-viva/README.md).
+Variáveis de ambiente, produção e pendências conhecidas estão no [guia de instalação e produção](memoria-viva/README.md).
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 

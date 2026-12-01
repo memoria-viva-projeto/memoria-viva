@@ -22,7 +22,6 @@ API do Memória Viva: contas, famílias, memórias, fotos e planos.
 - [Onde fica](#onde-fica)
 - [Tecnologias](#tecnologias)
 - [Como rodar](#como-rodar)
-- [Variáveis de ambiente](#variáveis-de-ambiente)
 - [Arquitetura](#arquitetura)
 - [Endereços da API](#endereços-da-api)
 - [Segurança e privacidade](#segurança-e-privacidade)
@@ -84,6 +83,8 @@ npm run db:migrar            # cria o banco e aplica as migrações
 npm run api                  # API em http://localhost:3001
 ```
 
+As variáveis de ambiente estão no [guia de instalação e produção](../README.md#variáveis-de-ambiente).
+
 Para conferir se está no ar: `GET http://localhost:3001/api/saude` responde `{"ok":true,"banco":"conectado"}`.
 
 | Comando | O que faz |
@@ -93,28 +94,7 @@ Para conferir se está no ar: `GET http://localhost:3001/api/saude` responde `{"
 | `npm run db:apagar-vencidas` | Apaga já as contas cujo prazo de exclusão de 30 dias terminou |
 | `npm run db:plano -- email "Família"` | Troca o plano de uma conta (somente em desenvolvimento) |
 
-Os comandos que criam e atualizam o banco estão no [README do banco de dados](../db/README.md). Em produção, a API é ligada com `NODE_ENV=production node server/index.js`, conforme o [README técnico](../README.md#8-produção).
-
-<div align="right"><a href="#readme-top">voltar ao topo</a></div>
-
----
-
-## Variáveis de ambiente
-
-A API lê as variáveis ao ligar ([`config.js`](config.js)) e não sobe se faltar alguma obrigatória, indicando qual. Em desenvolvimento elas ficam no `.env.local`, que **nunca vai para o git**.
-
-| Variável | Padrão | Para quê |
-|---|---|---|
-| `NODE_ENV` | `development` | Em `production`, o cookie de sessão só trafega por HTTPS |
-| `API_PORTA` | `3001` | Porta da API |
-| `DB_HOST` / `DB_PORTA` | `localhost` / `3306` | Endereço do MySQL |
-| `DB_USUARIO` / `DB_SENHA` | obrigatória / vazio | Usuário do banco (em produção, um usuário próprio, nunca o root) |
-| `DB_NOME` | `memoria_viva` | Nome do banco |
-| `DB_NOME_TESTE` | `memoria_viva_teste` | Banco dos testes, recriado a cada execução |
-| `CORS_ORIGENS` | `http://localhost:5173,...` | Endereços que podem chamar a API |
-| `SESSAO_DIAS` | `14` | Dias de sessão sem uso (cada uso renova) |
-| `ARQUIVOS_PASTA` | `armazenamento/` | Pasta das fotos, no armazenamento local |
-| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | vazio | Acesso ao bucket, no armazenamento S3 |
+Os comandos que criam e atualizam o banco estão no [README do banco de dados](../db/README.md). A publicação em produção está no [guia de instalação e produção](../README.md#produção).
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
@@ -265,6 +245,7 @@ Os testes usam Vitest e Supertest e rodam contra o banco `memoria_viva_teste`, r
 | Visão geral do projeto | raiz | [README principal](../../README.md) |
 | Front-end | `memoria-viva/src/` | [README do front-end](../src/README.md) |
 | Banco de dados | `memoria-viva/db/` | [README do banco de dados](../db/README.md) |
+| Instalação e produção | `memoria-viva/` | [Guia de instalação e produção](../README.md) |
 | Guia interno da API | `memoria-viva/server/` | [Guia do grupo](GUIA-DO-GRUPO.md) |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>

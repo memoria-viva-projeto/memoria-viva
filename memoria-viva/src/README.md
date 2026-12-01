@@ -199,8 +199,6 @@ O site usa rotas no navegador. Todo endereço que não for `/api` nem um arquivo
 - **Ajustes de acessibilidade** na própria conta: tamanho do texto, tema claro ou escuro, alto contraste e redução de movimento (respeitando também o `prefers-reduced-motion` do sistema).
 - **Responsivo:** as telas são conferidas em 390 px, 768 px e 1440 px.
 
-As regras completas da identidade estão em [`CLAUDE.md`](../CLAUDE.md).
-
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
 ---
@@ -211,7 +209,7 @@ As regras completas da identidade estão em [`CLAUDE.md`](../CLAUDE.md).
 npm run build      # gera dist/ com arquivos estáticos
 ```
 
-O `dist/` é servido pelo mesmo proxy reverso que encaminha `/api` para a API, com `try_files $uri /index.html` para as rotas do navegador funcionarem ao abrir um endereço direto. O passo a passo de produção está no [README técnico](../README.md#8-produção).
+O `dist/` é servido pelo mesmo proxy reverso que encaminha `/api` para a API, com `try_files $uri /index.html` para as rotas do navegador funcionarem ao abrir um endereço direto. A publicação completa está no [guia de instalação e produção](../README.md#produção).
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
@@ -224,6 +222,7 @@ O `dist/` é servido pelo mesmo proxy reverso que encaminha `/api` para a API, c
 | Visão geral do projeto | raiz | [README principal](../../README.md) |
 | Back-end (API) | `memoria-viva/server/` | [README do back-end](../server/README.md) |
 | Banco de dados | `memoria-viva/db/` | [README do banco de dados](../db/README.md) |
+| Instalação e produção | `memoria-viva/` | [Guia de instalação e produção](../README.md) |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 

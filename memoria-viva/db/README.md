@@ -25,7 +25,6 @@ Esquema, migrações e documentação do banco do Memória Viva.
 - [Convenções](#convenções)
 - [Configuração do armazenamento](#configuração-do-armazenamento)
 - [Como mudar o banco](#como-mudar-o-banco)
-- [Backup](#backup)
 - [Outras partes do projeto](#outras-partes-do-projeto)
 
 ---
@@ -198,19 +197,7 @@ A API lê esta tabela ao ligar.
 4. Rode `npm run db:migrar` e `npm test`.
 5. Atualize o [`schema.sql`](schema.sql) e o [dicionário de dados](banco-memoria-viva.csv).
 
-<div align="right"><a href="#readme-top">voltar ao topo</a></div>
-
----
-
-## Backup
-
-O banco e as fotos andam juntos: copie os dois no mesmo horário.
-
-```sh
-mysqldump --single-transaction --routines memoria_viva > memoria_viva-$(date +%F).sql
-```
-
-O conteúdo é dado pessoal de famílias (LGPD): os backups devem ser criptografados e ter acesso restrito.
+O backup do banco, junto com o das fotos, está no [guia de instalação e produção](../README.md#backup).
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
@@ -223,6 +210,7 @@ O conteúdo é dado pessoal de famílias (LGPD): os backups devem ser criptograf
 | Visão geral do projeto | raiz | [README principal](../../README.md) |
 | Front-end | `memoria-viva/src/` | [README do front-end](../src/README.md) |
 | Back-end (API) | `memoria-viva/server/` | [README do back-end](../server/README.md) |
+| Instalação e produção | `memoria-viva/` | [Guia de instalação e produção](../README.md) |
 
 <div align="right"><a href="#readme-top">voltar ao topo</a></div>
 
